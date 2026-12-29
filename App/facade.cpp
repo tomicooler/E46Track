@@ -142,6 +142,12 @@ void Facade::connected() {
   QTimer::singleShot(100, this, &Facade::sendRequest);
 }
 
+void Facade::disconnected() {
+  m_connected = false;
+  responseTimer.stop();
+  buffer.clear();
+}
+
 void Facade::setDelay(int delay) {
   delay = std::max(0, delay);
   if (m_delay == delay)

@@ -6,7 +6,9 @@ Item {
     id: storeRoot
 
     property alias wifi: wifi
+    property alias bluetooth: bluetooth
     property alias infoDialog: infoDialog
+    property string activeTransport: "bluetooth"
     property alias model: facade.model
     property alias serial: serial
     property bool serialAvailable: false
@@ -14,9 +16,10 @@ Item {
     property alias latencyMs: facade.latency
     property alias facade: facade
     property int wifiDelay: 0
+    property int bluetoothDelay: 0
 
     Component.onCompleted: {
-        facade.setDelay(wifiDelay);
+        facade.setDelay(bluetoothDelay);
     }
 
     InfoDialog {
@@ -31,12 +34,20 @@ Item {
     Facade {
         id: facade
 
-        onSendData: {
-            wifi.sendData(data);
+        onSendData: function(data) {
+            if (activeTransport === "bluetooth") {
+                bluetooth.sendData(data);
+            } else {
+                wifi.sendData(data);
+            }
         }
 
         onDelayChanged: {
-            storeRoot.wifiDelay = facade.delay;
+            if (activeTransport === "bluetooth") {
+                storeRoot.bluetoothDelay = facade.delay;
+            } else {
+                storeRoot.wifiDelay = facade.delay;
+            }
         }
     }
 
@@ -47,6 +58,7 @@ Item {
         property alias dscSteeringAngleFrequency: facade.dscSteeringAngleFrequency
         property alias dscBrakeYawLatgFrequency: facade.dscBrakeYawLatgFrequency
         property alias wifiDelay: storeRoot.wifiDelay
+        property alias bluetoothDelay: storeRoot.bluetoothDelay
         property alias responseTimeoutMs: facade.responseTimeoutMs
     }
 
@@ -54,15 +66,50 @@ Item {
         id: wifi
 
         onConnected: {
+            activeTransport = "wifi";
             facade.setDelay(storeRoot.wifiDelay);
             facade.connected();
         }
 
-        onDataReceived: {
-            facade.dataReceived(data);
+        onDisconnected: {
+            if (activeTransport === "wifi") {
+                facade.disconnected();
+            }
         }
 
-        onDisplayDialog: {
+        onDataReceived: function(data) {
+            if (activeTransport === "wifi") {
+                facade.dataReceived(data);
+            }
+        }
+
+        onDisplayDialog: function(title, details) {
+            infoDialog.displayDialog(title, details);
+        }
+    }
+
+    BluetoothInterface {
+        id: bluetooth
+
+        onConnected: {
+            activeTransport = "bluetooth";
+            facade.setDelay(storeRoot.bluetoothDelay);
+            facade.connected();
+        }
+
+        onDisconnected: {
+            if (activeTransport === "bluetooth") {
+                facade.disconnected();
+            }
+        }
+
+        onDataReceived: function(data) {
+            if (activeTransport === "bluetooth") {
+                facade.dataReceived(data);
+            }
+        }
+
+        onDisplayDialog: function(title, details) {
             infoDialog.displayDialog(title, details);
         }
     }

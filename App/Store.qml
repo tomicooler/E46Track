@@ -7,8 +7,9 @@ Item {
 
     property alias serial: serial
     property alias wifi: wifi
+    property alias bluetooth: bluetooth
     property alias infoDialog: infoDialog
-    property bool interfaceWifi: false
+    property string activeTransport: "serial"
     property alias model: facade.model
     property bool serialAvailable: true
     property alias logger: facade.logger
@@ -16,6 +17,7 @@ Item {
     property alias facade: facade
     property int serialDelay: 10
     property int wifiDelay: 0
+    property int bluetoothDelay: 0
 
     Component.onCompleted: {
         facade.setDelay(serialDelay);
@@ -29,17 +31,21 @@ Item {
     Facade {
         id: facade
 
-        onSendData: {
-            if (interfaceWifi) {
+        onSendData: function(data) {
+            if (activeTransport === "wifi") {
                 wifi.sendData(data);
+            } else if (activeTransport === "bluetooth") {
+                bluetooth.sendData(data);
             } else {
                 serial.sendData(data);
             }
         }
 
         onDelayChanged: {
-            if (interfaceWifi) {
+            if (activeTransport === "wifi") {
                 storeRoot.wifiDelay = facade.delay;
+            } else if (activeTransport === "bluetooth") {
+                storeRoot.bluetoothDelay = facade.delay;
             } else {
                 storeRoot.serialDelay = facade.delay;
             }
@@ -54,6 +60,7 @@ Item {
         property alias dscBrakeYawLatgFrequency: facade.dscBrakeYawLatgFrequency
         property alias serialDelay: storeRoot.serialDelay
         property alias wifiDelay: storeRoot.wifiDelay
+        property alias bluetoothDelay: storeRoot.bluetoothDelay
         property alias responseTimeoutMs: facade.responseTimeoutMs
     }
 
@@ -61,16 +68,24 @@ Item {
         id: serial
 
         onConnected: {
-            interfaceWifi = false;
+            activeTransport = "serial";
             facade.setDelay(storeRoot.serialDelay);
             facade.connected();
         }
 
-        onDataReceived: {
-            facade.dataReceived(data);
+        onDisconnected: {
+            if (activeTransport === "serial") {
+                facade.disconnected();
+            }
         }
 
-        onDisplayDialog: {
+        onDataReceived: function(data) {
+            if (activeTransport === "serial") {
+                facade.dataReceived(data);
+            }
+        }
+
+        onDisplayDialog: function(title, details) {
             infoDialog.displayDialog(title, details);
         }
     }
@@ -79,16 +94,50 @@ Item {
         id: wifi
 
         onConnected: {
-            interfaceWifi = true;
+            activeTransport = "wifi";
             facade.setDelay(storeRoot.wifiDelay);
             facade.connected();
         }
 
-        onDataReceived: {
-            facade.dataReceived(data);
+        onDisconnected: {
+            if (activeTransport === "wifi") {
+                facade.disconnected();
+            }
         }
 
-        onDisplayDialog: {
+        onDataReceived: function(data) {
+            if (activeTransport === "wifi") {
+                facade.dataReceived(data);
+            }
+        }
+
+        onDisplayDialog: function(title, details) {
+            infoDialog.displayDialog(title, details);
+        }
+    }
+
+    BluetoothInterface {
+        id: bluetooth
+
+        onConnected: {
+            activeTransport = "bluetooth";
+            facade.setDelay(storeRoot.bluetoothDelay);
+            facade.connected();
+        }
+
+        onDisconnected: {
+            if (activeTransport === "bluetooth") {
+                facade.disconnected();
+            }
+        }
+
+        onDataReceived: function(data) {
+            if (activeTransport === "bluetooth") {
+                facade.dataReceived(data);
+            }
+        }
+
+        onDisplayDialog: function(title, details) {
             infoDialog.displayDialog(title, details);
         }
     }

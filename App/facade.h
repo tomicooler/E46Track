@@ -66,6 +66,7 @@ public slots:
   void sendRequest();
   void dataReceived(const QByteArray &data);
   void connected();
+  void disconnected();
   void setDelay(int delay);
   void setResponseTimeoutMs(int responseTimeoutMs);
   void setLatency(int latency);

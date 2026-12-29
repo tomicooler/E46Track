@@ -6,6 +6,7 @@ import QtCore
 Page {
     width: 400
     height: 400
+    property alias protocol: protocol
     property alias connectButton: connectButton
     property alias port: port
     property alias host: host
@@ -16,12 +17,26 @@ Page {
     GridLayout {
         id: layout
         anchors.centerIn: parent
+        width: Math.min(parent.width - 32, 400)
         columns: 2
+        columnSpacing: 8
+        rowSpacing: 8
+
+        Label {
+            text: qsTr("Protocol:")
+        }
+        ComboBox {
+            id: protocol
+            Layout.fillWidth: true
+            model: [qsTr("Raw K-Line"), qsTr("Deep OBD / WiFi K+DCAN")]
+            currentIndex: 1
+        }
         Label {
             text: qsTr("Host:")
         }
         TextField {
             id: host
+            Layout.fillWidth: true
             text: "192.168.0.10"
             placeholderText: qsTr("192.168.0.10")
         }
@@ -30,6 +45,7 @@ Page {
         }
         TextField {
             id: port
+            Layout.fillWidth: true
             text: "35000"
             placeholderText: qsTr("35000")
             inputMethodHints: Qt.ImhFormattedNumbersOnly
@@ -41,6 +57,7 @@ Page {
         }
         Button {
             id: connectButton
+            Layout.fillWidth: true
             text: qsTr("Connect")
             enabled: host.length > 0 && port.length > 0
         }
@@ -60,12 +77,13 @@ Page {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.margins: 10
         visible: Qt.platform.os == "android"
-        text: qsTr("NOTE: turn off mobil data and connect to OBDII wifi.")
+        text: qsTr("NOTE: turn off mobile data and connect to OBDII wifi.")
         wrapMode: Text.Wrap
     }
 
     Settings {
         property alias host: host.text
         property alias port: port.text
+        property alias wifiProtocol: protocol.currentIndex
     }
 }

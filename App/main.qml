@@ -66,6 +66,15 @@ ApplicationWindow {
             }
 
             ItemDelegate {
+                text: qsTr("Bluetooth")
+                width: parent.width
+                onClicked: {
+                    stackView.push(bluetoothpage)
+                    drawer.close()
+                }
+            }
+
+            ItemDelegate {
                 text: qsTr("WiFi")
                 width: parent.width
                 onClicked: {
@@ -110,6 +119,15 @@ ApplicationWindow {
         id: serialport
         SerialPort {
             serial: store.serial
+            width: stackView.width
+            height: stackView.height
+        }
+    }
+
+    Component {
+        id: bluetoothpage
+        BluetoothPage {
+            bluetooth: store.bluetooth
             width: stackView.width
             height: stackView.height
         }

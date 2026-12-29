@@ -164,6 +164,20 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
     QCOMPARE(sendSpy.last().at(0).toByteArray(), firstReq);
   }
+
+  void disconnectedStopsTimerAndPolling() {
+    Facade facade;
+    facade.setDelay(0);
+    facade.setResponseTimeoutMs(100);
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+
+    facade.connected();
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
+
+    facade.disconnected();
+    QTest::qWait(200);
+    QCOMPARE(sendSpy.count(), 1);
+  }
 };
 
 QTEST_MAIN(TestFacade)

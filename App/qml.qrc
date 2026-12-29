@@ -17,6 +17,8 @@
         <file>icons/arrow-left.svg</file>
         <file>icons/bars.svg</file>
         <file>+android/SerialPort.qml</file>
+        <file>BluetoothPage.qml</file>
+        <file>BluetoothPageForm.ui.qml</file>
         <file>WiFiInterface.qml</file>
         <file>WiFiInterfaceForm.ui.qml</file>
         <file>SerialPortForm.ui.qml</file>
