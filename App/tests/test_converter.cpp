@@ -45,6 +45,40 @@ private slots:
     conv.doConvert(5.0);
     QCOMPARE(conv.converted(), 0.5);
   }
+
+  void degenerateInputRangeDoesNotDivideByZero() {
+    Converter conv;
+    conv.set(5.0, 5.0, 0.0, 1.0);
+    conv.doConvert(5.0);
+    QVERIFY(!qIsNaN(conv.converted()));
+    QVERIFY(!qIsInf(conv.converted()));
+    QCOMPARE(conv.converted(), 0.0);
+  }
+
+  void reversedInputAndOutputRanges() {
+    Converter revIn;
+    revIn.set(100.0, 0.0, 0.0, 1.0);
+    revIn.doConvert(100.0);
+    QVERIFY(qAbs(revIn.converted() - 0.0) < 1e-6);
+    revIn.doConvert(50.0);
+    QVERIFY(qAbs(revIn.converted() - 0.5) < 1e-6);
+    revIn.doConvert(0.0);
+    QVERIFY(qAbs(revIn.converted() - 1.0) < 1e-6);
+
+    Converter revOut;
+    revOut.set(0.0, 100.0, 1.0, 0.0);
+    revOut.doConvert(0.0);
+    QVERIFY(qAbs(revOut.converted() - 1.0) < 1e-6);
+    revOut.doConvert(25.0);
+    QVERIFY(qAbs(revOut.converted() - 0.75) < 1e-6);
+    revOut.doConvert(100.0);
+    QVERIFY(qAbs(revOut.converted() - 0.0) < 1e-6);
+    // Clamping outside input range
+    revOut.doConvert(150.0);
+    QCOMPARE(revOut.converted(), 0.0);
+    revOut.doConvert(-10.0);
+    QCOMPARE(revOut.converted(), 1.0);
+  }
 };
 
 QTEST_MAIN(TestConverter)
