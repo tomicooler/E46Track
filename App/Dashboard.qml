@@ -20,6 +20,11 @@ DashboardForm {
 
     steeringWheel.indicatorColor: brake.indicatorColor
 
+    slipAngle.optimalColor: Material.color(Material.Green, Material.Shade400)
+    slipAngle.mildColor: Material.color(Material.Amber, Material.Shade300)
+    slipAngle.highColor: Material.color(Material.Orange, Material.Shade400)
+    slipAngle.excessiveColor: Material.color(Material.Red, Material.Shade500)
+
     Converter {
         id: converterBrake
         converted: model.brake
@@ -43,4 +48,6 @@ DashboardForm {
     kmphLabel.text: kmphDisabled ? new Date(elapsed).toLocaleString(Qt.locale(), "mm:ss.zzz") : qsTr("%1 km/h").arg(model.speed | 0)
     rpm.rpm: model.rpm
     latg.g: model.latg
+    slipAngle.active: model.speed >= 15.0
+    slipAngle.angle: model.slipAngle
 }

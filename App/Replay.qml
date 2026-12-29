@@ -4,7 +4,12 @@ import QtQuick.Dialogs
 import com.tomicooler.e46track 1.0
 
 ReplayForm {
-    property int frameIndex: 0;
+    property int frameIndex: 0
+    property double steeringRatio: 15.4
+
+    onSteeringRatioChanged: {
+        replaymodel.model.setSteeringRatio(steeringRatio);
+    }
 
     InfoDialog {
         id: info
@@ -29,6 +34,10 @@ ReplayForm {
     ReplayModel {
         id: replaymodel
         property string exportPath: "/tmp"
+
+        Component.onCompleted: {
+            replaymodel.model.setSteeringRatio(steeringRatio);
+        }
 
         onModelChanged: {
             if (exportButton.checked) {

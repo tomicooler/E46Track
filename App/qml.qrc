@@ -6,6 +6,8 @@
         <file>DashboardForm.ui.qml</file>
         <file>LateralGForm.ui.qml</file>
         <file>LateralG.qml</file>
+        <file>SlipAngleForm.ui.qml</file>
+        <file>SlipAngle.qml</file>
         <file>Pedal.qml</file>
         <file>PedalForm.ui.qml</file>
         <file>Rpm.qml</file>

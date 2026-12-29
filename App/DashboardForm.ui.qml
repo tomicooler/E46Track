@@ -9,6 +9,7 @@ Rectangle {
     property alias throttle: throttle
     property alias rpm: rpm
     property alias latg: latg
+    property alias slipAngle: slipAngle
     property int minSize: width > height ? height : width
     color: "transparent"
 
@@ -25,7 +26,7 @@ Rectangle {
         width: minSize * 0.4
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: -width * 0.25
+        anchors.verticalCenterOffset: -width * 0.34
         anchors.topMargin: width * 0.4
         antialiasing: true
         smooth: true
@@ -66,7 +67,7 @@ Rectangle {
         height: brake.width
         anchors.horizontalCenter: steeringWheel.horizontalCenter
         anchors.verticalCenter: steeringWheel.verticalCenter
-        anchors.verticalCenterOffset: steeringWheel.height * 1.1
+        anchors.verticalCenterOffset: steeringWheel.height * 1.05
     }
 
     LateralG {
@@ -75,6 +76,15 @@ Rectangle {
         height: rpm.height
         anchors.horizontalCenter: rpm.horizontalCenter
         anchors.verticalCenter: rpm.verticalCenter
-        anchors.verticalCenterOffset: rpm.height * 1.5
+        anchors.verticalCenterOffset: rpm.height * 1.4
+    }
+
+    SlipAngle {
+        id: slipAngle
+        width: latg.width
+        height: latg.height
+        anchors.horizontalCenter: latg.horizontalCenter
+        anchors.verticalCenter: latg.verticalCenter
+        anchors.verticalCenterOffset: latg.height * 1.4
     }
 }

@@ -145,6 +145,7 @@ ApplicationWindow {
     Component {
         id: replaypage
         Replay {
+            steeringRatio: store.steeringRatio
             width: stackView.width
             height: stackView.height
         }

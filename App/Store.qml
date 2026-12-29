@@ -18,9 +18,18 @@ Item {
     property int serialDelay: 10
     property int wifiDelay: 0
     property int bluetoothDelay: 0
+    property double steeringRatio: 15.4
 
     Component.onCompleted: {
         facade.setDelay(serialDelay);
+        facade.model.setSteeringRatio(steeringRatio);
+    }
+
+    Connections {
+        target: facade.model
+        function onSteeringRatioChanged(ratio) {
+            storeRoot.steeringRatio = ratio;
+        }
     }
 
     InfoDialog {
@@ -62,6 +71,7 @@ Item {
         property alias wifiDelay: storeRoot.wifiDelay
         property alias bluetoothDelay: storeRoot.bluetoothDelay
         property alias responseTimeoutMs: facade.responseTimeoutMs
+        property alias steeringRatio: storeRoot.steeringRatio
     }
 
     SerialInterface {
