@@ -5,6 +5,7 @@
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
+#include <QStringConverter>
 #include <QTextStream>
 
 class FileLogger {
@@ -15,7 +16,7 @@ public:
       qDebug() << path << file.errorString();
     }
     qDebug() << "path" << path << "haslocation" << hasLocation;
-    stream.setCodec("utf-8");
+    stream.setEncoding(QStringConverter::Utf8);
     stream << "timestamp (milliseconds since epoch)";
     if (hasLocation) {
       stream << ",latitude,longitude,altitude,bearing";

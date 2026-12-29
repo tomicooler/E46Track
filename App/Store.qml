@@ -1,5 +1,5 @@
-import QtQuick 2.14
-import Qt.labs.settings 1.0
+import QtQuick
+import QtCore
 import com.tomicooler.e46track 1.0
 
 Item {

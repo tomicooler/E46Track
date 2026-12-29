@@ -6,6 +6,7 @@
 #include <QFile>
 #include <QQmlFile>
 #include <QStandardPaths>
+#include <QStringConverter>
 #include <QTextStream>
 #include <QTimer>
 
@@ -36,7 +37,10 @@ void ReplayModel::loadUrl(const QUrl &url) {
   m_exportDir.clear();
   m_sequence.clear();
 
-  QFile file(QQmlFile::urlToLocalFileOrQrc(url));
+  const QString filePath = url.scheme() == QStringLiteral("content")
+                               ? url.toString()
+                               : QQmlFile::urlToLocalFileOrQrc(url);
+  QFile file(filePath);
   if (!file.open(QFile::ReadOnly)) {
     emit error(tr("Could not open file. '%1'").arg(file.errorString()));
     return;
@@ -49,7 +53,7 @@ void ReplayModel::loadUrl(const QUrl &url) {
                              .toString("yyyy-MM-dd_hh:mm:ss"));
 
   QTextStream stream(&file);
-  stream.setCodec("utf-8");
+  stream.setEncoding(QStringConverter::Utf8);
 
   bool skip_header = true;
   m_hasSpeed = false;

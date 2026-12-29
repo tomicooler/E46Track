@@ -1,6 +1,6 @@
 #include <QGuiApplication>
-#include <QQmlApplicationEngine>
 #include <QIcon>
+#include <QQmlApplicationEngine>
 
 #ifndef Q_OS_ANDROID
 #include "serialinterface.h"
@@ -12,42 +12,13 @@
 #include "model.h"
 #include "replaymodel.h"
 
-#if defined(Q_OS_ANDROID)
-#include <QtAndroid>
-
-bool requestAndroidPermissions() {
-  const QVector<QString> permissions(
-      {"android.permission.ACCESS_COARSE_LOCATION",
-       "android.permission.ACCESS_FINE_LOCATION",
-       "android.permission.WRITE_EXTERNAL_STORAGE",
-       "android.permission.READ_EXTERNAL_STORAGE"});
-
-  for (const QString &permission : permissions) {
-    auto result = QtAndroid::checkPermission(permission);
-    if (result == QtAndroid::PermissionResult::Denied) {
-      auto resultHash =
-          QtAndroid::requestPermissionsSync(QStringList({permission}));
-      if (resultHash[permission] == QtAndroid::PermissionResult::Denied)
-        return false;
-    }
-  }
-
-  return true;
-}
-#endif
-
 int main(int argc, char *argv[]) {
-  QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
-
   QGuiApplication app(argc, argv);
   app.setWindowIcon(QIcon(":/icons/appicon.png"));
 
 #ifndef Q_OS_ANDROID
   qmlRegisterType<SerialInterface>("com.tomicooler.e46track", 1, 0,
                                    "SerialInterface");
-#else
-  if (!requestAndroidPermissions())
-    return -1;
 #endif
   qmlRegisterType<TCPInterface>("com.tomicooler.e46track", 1, 0,
                                 "TCPInterface");
@@ -60,6 +31,7 @@ int main(int argc, char *argv[]) {
 
   app.setOrganizationName("E46Track");
   app.setOrganizationDomain("com.tomicooler.bmw");
+  app.setApplicationName("E46Track");
 
   QQmlApplicationEngine engine;
   const QUrl url(QStringLiteral("qrc:/main.qml"));

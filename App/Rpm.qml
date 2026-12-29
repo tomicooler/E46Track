@@ -1,4 +1,4 @@
-import QtQuick 2.12
+import QtQuick
 
 RpmForm {
     property double rpm: 0

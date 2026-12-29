@@ -1,5 +1,5 @@
-import QtQuick 2.4
-import QtQuick.Controls.Material 2.12
+import QtQuick
+import QtQuick.Controls.Material
 import com.tomicooler.e46track 1.0
 
 DashboardForm {

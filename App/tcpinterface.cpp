@@ -1,8 +1,10 @@
 #include "tcpinterface.h"
 
+#include <QDebug>
+
 TCPInterface::TCPInterface(QObject *parent) : QObject(parent) {
-  connect(&m_socket, SIGNAL(error(QAbstractSocket::SocketError)), this,
-          SLOT(handleError(QAbstractSocket::SocketError)));
+  connect(&m_socket, &QAbstractSocket::errorOccurred, this,
+          &TCPInterface::handleError);
   connect(&m_socket, &QAbstractSocket::connected, this,
           &TCPInterface::handleConnected);
   connect(&m_socket, &QAbstractSocket::disconnected, this,

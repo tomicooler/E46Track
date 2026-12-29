@@ -1,34 +1,71 @@
 #include "location.h"
 
-#include <QGuiApplication>
 #include <QDebug>
+#include <QGuiApplication>
+#if QT_CONFIG(permissions)
+#include <QPermissions>
+#endif
 
 Location::Location(const std::shared_ptr<Model> &model, QObject *parent)
     : QObject(parent), model(model),
       source(QGeoPositionInfoSource::createDefaultSource(nullptr)) {
-  if (source) {
-    connect(source.get(), &QGeoPositionInfoSource::positionUpdated, this,
-            &Location::positionUpdated);
-    source->setUpdateInterval(source->minimumUpdateInterval());
-    source->setPreferredPositioningMethods(
-        QGeoPositionInfoSource::AllPositioningMethods); // satelite as soon as
-                                                        // available
-    source->startUpdates();
-    if (const auto *const gui =
-            qobject_cast<const QGuiApplication *const>(qApp)) {
-      connect(gui, &QGuiApplication::applicationStateChanged, this,
-              [&](Qt::ApplicationState state) {
-                switch (state) {
-                case Qt::ApplicationState::ApplicationActive:
-                  source->startUpdates();
-                  break;
-                default:
-                  source->stopUpdates();
-                }
-              });
-    }
-  } else {
+  if (!source) {
     qDebug() << "no location service was available";
+    return;
+  }
+
+  connect(source.get(), &QGeoPositionInfoSource::positionUpdated, this,
+          &Location::positionUpdated);
+  source->setUpdateInterval(source->minimumUpdateInterval());
+  source->setPreferredPositioningMethods(
+      QGeoPositionInfoSource::AllPositioningMethods); // satellite as soon as
+                                                      // available
+
+#if QT_CONFIG(permissions)
+  QLocationPermission locationPermission;
+  locationPermission.setAccuracy(QLocationPermission::Precise);
+  locationPermission.setAvailability(QLocationPermission::WhenInUse);
+
+  switch (qApp->checkPermission(locationPermission)) {
+  case Qt::PermissionStatus::Undetermined:
+    qApp->requestPermission(locationPermission, this,
+                            [this](const QPermission &permission) {
+                              if (permission.status() ==
+                                  Qt::PermissionStatus::Granted) {
+                                startLocationUpdates();
+                              }
+                            });
+    return;
+  case Qt::PermissionStatus::Denied:
+    qDebug() << "location permission denied";
+    return;
+  case Qt::PermissionStatus::Granted:
+    break;
+  }
+#endif
+
+  startLocationUpdates();
+}
+
+void Location::startLocationUpdates() {
+  if (!source)
+    return;
+
+  source->startUpdates();
+  if (const auto *const gui =
+          qobject_cast<const QGuiApplication *const>(qApp)) {
+    connect(gui, &QGuiApplication::applicationStateChanged, this,
+            [this](Qt::ApplicationState state) {
+              if (!source)
+                return;
+              switch (state) {
+              case Qt::ApplicationState::ApplicationActive:
+                source->startUpdates();
+                break;
+              default:
+                source->stopUpdates();
+              }
+            });
   }
 }
 

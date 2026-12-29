@@ -1,4 +1,4 @@
-import QtQuick 2.12
+import QtQuick
 
 PedalForm {
     property double position: 0.0

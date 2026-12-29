@@ -1,4 +1,4 @@
-import QtQuick 2.14
+import QtQuick
 import com.tomicooler.e46track 1.0
 
 SerialPortForm {

@@ -1,6 +1,6 @@
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.16)
 
-project(App LANGUAGES CXX)
+project(App VERSION 2.0 LANGUAGES CXX)
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -11,81 +11,77 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# QtCreator supports the following variables for Android, which are identical to qmake Android variables.
-# Check http://doc.qt.io/qt-5/deployment-android.html for more information.
-# They need to be set before the find_package(Qt5 ...) call.
+find_package(Qt6 REQUIRED COMPONENTS
+  Core
+  Gui
+  Quick
+  QuickControls2
+  Network
+  Positioning
+  Svg
+  LinguistTools
+)
 
-if(ANDROID)
-    set(ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android")
+if(NOT ANDROID)
+  find_package(Qt6 REQUIRED COMPONENTS SerialPort)
 endif()
-
-find_package(Qt5 COMPONENTS Core Quick QuickControls2 Network Location Svg LinguistTools REQUIRED)
 
 set(TS_FILES App_en_US.ts)
 
-if(ANDROID)
-    add_library(App SHARED
-      main.cpp
-      qml.qrc
-      tcpinterface.cpp
-      tcpinterface.h
-      ds2message.h
-      model.h
-      model.cpp
-      extractors.h
-      facade.cpp
-      facade.h
-      requester.h
-      converter.cpp
-      converter.h
-      datalogger.cpp
-      datalogger.h
-      replaymodel.cpp
-      replaymodel.h
-      location.cpp
-      location.h
-      ${TS_FILES}
-    )
+qt_add_executable(App
+  main.cpp
+  qml.qrc
+  tcpinterface.cpp
+  tcpinterface.h
+  ds2message.h
+  model.h
+  model.cpp
+  extractors.h
+  facade.cpp
+  facade.h
+  requester.h
+  converter.cpp
+  converter.h
+  datalogger.cpp
+  datalogger.h
+  replaymodel.cpp
+  replaymodel.h
+  location.cpp
+  location.h
+)
 
-find_package(Qt5 COMPONENTS AndroidExtras REQUIRED)
-target_link_libraries(App
-  PRIVATE Qt5::AndroidExtras)
-
-else()
-    add_executable(App
-      main.cpp
-      qml.qrc
-      serialinterface.h
-      serialinterface.cpp
-      tcpinterface.cpp
-      tcpinterface.h
-      ds2message.h
-      model.h
-      model.cpp
-      extractors.h
-      facade.cpp
-      facade.h
-      requester.h
-      converter.cpp
-      converter.h
-      datalogger.cpp
-      datalogger.h
-      replaymodel.cpp
-      replaymodel.h
-      location.cpp
-      location.h
-      ${TS_FILES}
-    )
-
-find_package(Qt5 COMPONENTS SerialPort REQUIRED)
-target_link_libraries(App
-  PRIVATE Qt5::SerialPort)
-
+if(NOT ANDROID)
+  target_sources(App PRIVATE
+    serialinterface.h
+    serialinterface.cpp
+  )
+  target_link_libraries(App PRIVATE Qt6::SerialPort)
 endif()
 
 target_compile_definitions(App
-  PRIVATE $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:QT_QML_DEBUG>)
-target_link_libraries(App
-  PRIVATE Qt5::Core Qt5::Quick Qt5::Network Qt5::QuickControls2 Qt5::Svg Qt5::Positioning)
+  PRIVATE $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:QT_QML_DEBUG>
+)
 
-qt5_create_translation(QM_FILES ${CMAKE_SOURCE_DIR} ${TS_FILES})
+target_link_libraries(App PRIVATE
+  Qt6::Core
+  Qt6::Gui
+  Qt6::Quick
+  Qt6::Network
+  Qt6::QuickControls2
+  Qt6::Svg
+  Qt6::Positioning
+)
+
+qt_add_lrelease(App TS_FILES ${TS_FILES})
+
+if(ANDROID)
+  set_target_properties(App PROPERTIES
+    QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/android"
+    QT_ANDROID_PACKAGE_NAME "com.tomicooler.bmw.e46track"
+    QT_ANDROID_MIN_SDK_VERSION 28
+    QT_ANDROID_TARGET_SDK_VERSION 36
+    QT_ANDROID_VERSION_CODE 11
+    QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
+    QT_ANDROID_ABIS "arm64-v8a;armeabi-v7a"
+  )
+endif()

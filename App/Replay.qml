@@ -1,6 +1,6 @@
-import QtQuick 2.12
-import QtQuick.Controls 2.12
-import QtQuick.Dialogs 1.2
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Dialogs
 import com.tomicooler.e46track 1.0
 
 ReplayForm {
@@ -14,15 +14,15 @@ ReplayForm {
     FileDialog {
         id: dialog
         title: qsTr("Please choose a CSV file")
-        folder: replaymodel.directory()
+        currentFolder: replaymodel.directory()
         nameFilters: ["CSV files (*.csv)"]
 
         onAccepted: {
-            replaymodel.loadUrl(dialog.fileUrl);
+            replaymodel.loadUrl(dialog.selectedFile);
         }
 
         Component.onCompleted: {
-            visible = true;
+            open();
         }
     }
 
