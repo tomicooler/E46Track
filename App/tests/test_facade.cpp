@@ -1,0 +1,91 @@
+#include <QtTest>
+
+#include "facade.h"
+
+class TestFacade : public QObject {
+  Q_OBJECT
+
+private slots:
+  void fullPollingCycleWithEchoes() {
+    Facade facade;
+    facade.setDelay(0);
+
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+    QSignalSpy updatedSpy(facade.model(), &Model::updated);
+
+    facade.connected();
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
+
+    // 1. DME throttle+RPM request
+    const QByteArray dmeReq = QByteArray::fromHex("12050b031f");
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), dmeReq);
+
+    // K-Line echo must be ignored
+    facade.dataReceived(dmeReq);
+    QCOMPARE(sendSpy.count(), 1);
+    QCOMPARE(facade.model()->rpm(), 0.0);
+
+    // Deliver DME response in two fragments
+    const QByteArray dmeResp = QByteArray::fromHex(
+        "1227a01fe7036606d1094d01e940848c5f2e3c888181a1087100043b043300d000c100"
+        "d3505be7");
+    facade.dataReceived(dmeResp.left(10));
+    QCOMPARE(facade.model()->rpm(), 0.0);
+    facade.dataReceived(dmeResp.mid(10));
+    QCOMPARE(facade.model()->rpm(), 8167.0);
+
+    // 2. Next request should be DSC steering (speed=0, offsets=20)
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
+    const QByteArray steerReq = QByteArray::fromHex("b829f1032201f5b5");
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), steerReq);
+
+    // Send echo + steering response concatenated
+    facade.dataReceived(
+        steerReq + QByteArray::fromHex("b8f1290c6201f5010110dd8180810000b7"));
+    QVERIFY(qAbs(facade.model()->steeringAngle() - 184.365) < 0.001);
+
+    // 3. Next request should be DSC brake/yaw/latG
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 3, 500);
+    const QByteArray brakeReq = QByteArray::fromHex("b829f102210645");
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), brakeReq);
+
+    facade.dataReceived(
+        QByteArray::fromHex("b8f1290f6106ff00c4dc228122acfe46fff8126f"));
+    QVERIFY(qAbs(facade.model()->brake() - 88.33) < 0.01);
+
+    // Cycle wraps around and emits Model::updated()
+    QCOMPARE(updatedSpy.count(), 1);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 4, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), dmeReq);
+  }
+
+  void responseTimeoutRetriesCurrentRequest() {
+    Facade facade;
+    facade.setDelay(0);
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+
+    facade.connected();
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
+    const QByteArray firstReq = sendSpy.last().at(0).toByteArray();
+
+    // Feed partial garbage then trigger timeout
+    facade.dataReceived(QByteArray::fromHex("1227a0"));
+    facade.responseTimeout();
+
+    QCOMPARE(sendSpy.count(), 2);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), firstReq);
+  }
+
+  void frequencyPropertiesUpdateAndNotify() {
+    Facade facade;
+    QSignalSpy speedSpy(&facade, &Facade::speedFrequencyChanged);
+    facade.setSpeedFrequency(3);
+    QCOMPARE(facade.speedFrequency(), 3);
+    QCOMPARE(speedSpy.count(), 1);
+    facade.setSpeedFrequency(3);
+    QCOMPARE(speedSpy.count(), 1);
+  }
+};
+
+QTEST_MAIN(TestFacade)
+#include "test_facade.moc"

@@ -26,11 +26,7 @@ if(NOT ANDROID)
   find_package(Qt6 REQUIRED COMPONENTS SerialPort)
 endif()
 
-set(TS_FILES App_en_US.ts)
-
-qt_add_executable(App
-  main.cpp
-  qml.qrc
+add_library(e46track_core STATIC
   tcpinterface.cpp
   tcpinterface.h
   ds2message.h
@@ -50,19 +46,9 @@ qt_add_executable(App
   location.h
 )
 
-if(NOT ANDROID)
-  target_sources(App PRIVATE
-    serialinterface.h
-    serialinterface.cpp
-  )
-  target_link_libraries(App PRIVATE Qt6::SerialPort)
-endif()
+target_include_directories(e46track_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-target_compile_definitions(App
-  PRIVATE $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:QT_QML_DEBUG>
-)
-
-target_link_libraries(App PRIVATE
+target_link_libraries(e46track_core PUBLIC
   Qt6::Core
   Qt6::Gui
   Qt6::Quick
@@ -71,6 +57,27 @@ target_link_libraries(App PRIVATE
   Qt6::Svg
   Qt6::Positioning
 )
+
+if(NOT ANDROID)
+  target_sources(e46track_core PRIVATE
+    serialinterface.h
+    serialinterface.cpp
+  )
+  target_link_libraries(e46track_core PUBLIC Qt6::SerialPort)
+endif()
+
+set(TS_FILES App_en_US.ts)
+
+qt_add_executable(App
+  main.cpp
+  qml.qrc
+)
+
+target_compile_definitions(App
+  PRIVATE $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:QT_QML_DEBUG>
+)
+
+target_link_libraries(App PRIVATE e46track_core)
 
 qt_add_lrelease(App TS_FILES ${TS_FILES})
 
@@ -84,4 +91,10 @@ if(ANDROID)
     QT_ANDROID_VERSION_NAME "${PROJECT_VERSION}"
     QT_ANDROID_ABIS "arm64-v8a;armeabi-v7a"
   )
+else()
+  include(CTest)
+  if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_subdirectory(tests)
+  endif()
 endif()
