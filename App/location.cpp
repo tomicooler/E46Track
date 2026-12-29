@@ -73,10 +73,25 @@ bool Location::hasLocation() const {
   return source && source->error() == QGeoPositionInfoSource::NoError;
 }
 
+bool Location::useGpsSpeed() const { return m_useGpsSpeed; }
+
+void Location::setUseGpsSpeed(bool enabled) { m_useGpsSpeed = enabled; }
+
 void Location::positionUpdated(const QGeoPositionInfo &pos) {
-  model->setLatitude(pos.coordinate().latitude());
-  model->setLongitude(pos.coordinate().longitude());
-  model->setAltitude(pos.coordinate().altitude());
-  model->setBearing(pos.attribute(QGeoPositionInfo::Direction));
-  model->setSpeed(pos.attribute(QGeoPositionInfo::GroundSpeed) * 3.6);
+  if (!model)
+    return;
+
+  if (pos.coordinate().isValid()) {
+    model->setLatitude(pos.coordinate().latitude());
+    model->setLongitude(pos.coordinate().longitude());
+    if (pos.coordinate().type() == QGeoCoordinate::Coordinate3D) {
+      model->setAltitude(pos.coordinate().altitude());
+    }
+  }
+  if (pos.hasAttribute(QGeoPositionInfo::Direction)) {
+    model->setBearing(pos.attribute(QGeoPositionInfo::Direction));
+  }
+  if (m_useGpsSpeed && pos.hasAttribute(QGeoPositionInfo::GroundSpeed)) {
+    model->setSpeed(pos.attribute(QGeoPositionInfo::GroundSpeed) * 3.6);
+  }
 }

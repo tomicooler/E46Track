@@ -75,6 +75,7 @@ Facade::Facade(QObject *parent)
   connect(&m_stnCan, &StnCanProtocol::frameReceived, this,
           &Facade::handleCanFrame);
   connect(&m_stnCan, &StnCanProtocol::errorOccurred, this, &Facade::canError);
+  updateGpsSpeedSource();
 }
 
 Model *Facade::model() { return m_model.get(); }
@@ -193,6 +194,7 @@ void Facade::setMode(int mode) {
     return;
 
   m_mode = next;
+  updateGpsSpeedSource();
   emit modeChanged(static_cast<int>(m_mode));
 }
 
@@ -239,6 +241,7 @@ void Facade::setSpeedFrequency(int speedFrequency) {
 
   m_speedFrequency = speedFrequency;
   requesters.at(DmeSpeed).setFrequency(m_speedFrequency);
+  updateGpsSpeedSource();
   emit speedFrequencyChanged(m_speedFrequency);
   resumeIfIdle();
 }
@@ -334,4 +337,11 @@ void Facade::resumeIfIdle() {
     chooseNextRequester();
     QTimer::singleShot(delay(), this, &Facade::sendRequest);
   }
+}
+
+void Facade::updateGpsSpeedSource() {
+  // Prefer high-rate PT-CAN front wheel speed (or explicit K-Line speed
+  // polling) over 1 Hz GPS GroundSpeed so GPS updates keep logging coordinates
+  // without introducing 1 Hz spikes into model->speed().
+  location.setUseGpsSpeed(m_mode != PtCanStn && m_speedFrequency == 0);
 }

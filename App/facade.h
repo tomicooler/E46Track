@@ -101,6 +101,7 @@ private:
   bool hasEnabledRequester() const;
   void chooseNextRequester();
   void resumeIfIdle();
+  void updateGpsSpeedSource();
 
 private:
   std::shared_ptr<Model> m_model;

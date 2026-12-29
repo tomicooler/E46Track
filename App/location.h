@@ -15,8 +15,10 @@ public:
                     QObject *parent = nullptr);
 
   bool hasLocation() const;
+  bool useGpsSpeed() const;
+  void setUseGpsSpeed(bool enabled);
 
-protected slots:
+public slots:
   void positionUpdated(const QGeoPositionInfo &pos);
 
 private:
@@ -24,6 +26,7 @@ private:
 
   std::shared_ptr<Model> model;
   std::unique_ptr<QGeoPositionInfoSource> source;
+  bool m_useGpsSpeed{true};
 };
 
 #endif // LOCATION_H
