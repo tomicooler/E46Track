@@ -138,6 +138,26 @@ private slots:
     QCOMPARE(facade.delay(), 0);
     QCOMPARE(spy.count(), 2);
   }
+
+  void responseTimeoutDefaultClampingAndAutoRetry() {
+    Facade facade;
+    QCOMPARE(facade.responseTimeoutMs(), 500);
+
+    QSignalSpy timeoutPropSpy(&facade, &Facade::responseTimeoutMsChanged);
+    facade.setResponseTimeoutMs(20);
+    QCOMPARE(facade.responseTimeoutMs(), 100);
+    QCOMPARE(timeoutPropSpy.count(), 1);
+
+    facade.setDelay(0);
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+    facade.connected();
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
+    const QByteArray firstReq = sendSpy.last().at(0).toByteArray();
+
+    // Without any response, the 100 ms timer retries automatically
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), firstReq);
+  }
 };
 
 QTEST_MAIN(TestFacade)

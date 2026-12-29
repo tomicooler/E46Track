@@ -11,6 +11,8 @@ ConfigurationForm {
     dscBrakeYawLatgFrequency.onValueChanged: facade.setDscBrakeYawLatgFrequency(dscBrakeYawLatgFrequency.value)
     requestDelay.onValueChanged: facade.setDelay(requestDelay.value)
     requestDelayLabel.text: qsTr("Request delay (%1 ms)").arg(facade.delay)
+    responseTimeout.onValueChanged: facade.setResponseTimeoutMs(responseTimeout.value)
+    responseTimeoutLabel.text: qsTr("Response timeout (%1 ms)").arg(facade.responseTimeoutMs)
 
     Component.onCompleted: {
         throttleAndRPMFrequency.value = facade.throttleAndRPMFrequency;
@@ -19,5 +21,6 @@ ConfigurationForm {
         dscSteeringAngleFrequency.value = facade.dscSteeringAngleFrequency;
         dscBrakeYawLatgFrequency.value = facade.dscBrakeYawLatgFrequency;
         requestDelay.value = facade.delay;
+        responseTimeout.value = facade.responseTimeoutMs;
     }
 }

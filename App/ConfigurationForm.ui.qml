@@ -12,6 +12,8 @@ Page {
     property alias throttleAndRPMFrequency: throttleAndRPMFrequency
     property alias requestDelay: requestDelay
     property alias requestDelayLabel: requestDelayLabel
+    property alias responseTimeout: responseTimeout
+    property alias responseTimeoutLabel: responseTimeoutLabel
     title: qsTr("Configuration")
 
     GridLayout {
@@ -93,6 +95,18 @@ Page {
             from: 0
             to: 100
             stepSize: 1
+        }
+
+        Label {
+            id: responseTimeoutLabel
+            text: qsTr("Response timeout (ms)")
+        }
+
+        Slider {
+            id: responseTimeout
+            from: 100
+            to: 5000
+            stepSize: 50
         }
     }
 }

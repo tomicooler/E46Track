@@ -47,6 +47,7 @@ Item {
         property alias dscSteeringAngleFrequency: facade.dscSteeringAngleFrequency
         property alias dscBrakeYawLatgFrequency: facade.dscBrakeYawLatgFrequency
         property alias wifiDelay: storeRoot.wifiDelay
+        property alias responseTimeoutMs: facade.responseTimeoutMs
     }
 
     TCPInterface {

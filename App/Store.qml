@@ -54,6 +54,7 @@ Item {
         property alias dscBrakeYawLatgFrequency: facade.dscBrakeYawLatgFrequency
         property alias serialDelay: storeRoot.serialDelay
         property alias wifiDelay: storeRoot.wifiDelay
+        property alias responseTimeoutMs: facade.responseTimeoutMs
     }
 
     SerialInterface {

@@ -55,8 +55,8 @@ Facade::Facade(QObject *parent)
       location(m_model), m_hasLocation(location.hasLocation()) {
   logger()->setModel(m_model);
   logger()->setHasLocation(location.hasLocation());
-  responeTimer.setInterval(std::chrono::milliseconds{5000});
-  connect(&responeTimer, &QTimer::timeout, this, &Facade::responseTimeout);
+  responseTimer.setInterval(std::chrono::milliseconds{m_responseTimeoutMs});
+  connect(&responseTimer, &QTimer::timeout, this, &Facade::responseTimeout);
 }
 
 Model *Facade::model() { return m_model.get(); }
@@ -64,6 +64,8 @@ Model *Facade::model() { return m_model.get(); }
 DataLogger *Facade::logger() { return &m_logger; }
 
 int Facade::delay() const { return m_delay; }
+
+int Facade::responseTimeoutMs() const { return m_responseTimeoutMs; }
 
 int Facade::latency() const { return m_latency; }
 
@@ -95,7 +97,7 @@ void Facade::dataReceived(const QByteArray &data) {
   }
 
   if (!buffer.isEmpty()) {
-    responeTimer.start();
+    responseTimer.start();
   }
 
   do {
@@ -120,7 +122,7 @@ void Facade::sendRequest() {
   if (index >= requesters.size())
     return;
 
-  responeTimer.start();
+  responseTimer.start();
 
   emit sendData(requesters.at(index).get_message().serialized);
 }
@@ -140,6 +142,16 @@ void Facade::setDelay(int delay) {
 
   m_delay = delay;
   emit delayChanged(m_delay);
+}
+
+void Facade::setResponseTimeoutMs(int responseTimeoutMs) {
+  responseTimeoutMs = std::max(100, responseTimeoutMs);
+  if (m_responseTimeoutMs == responseTimeoutMs)
+    return;
+
+  m_responseTimeoutMs = responseTimeoutMs;
+  responseTimer.setInterval(std::chrono::milliseconds{m_responseTimeoutMs});
+  emit responseTimeoutMsChanged(m_responseTimeoutMs);
 }
 
 void Facade::setLatency(int latency) {
@@ -214,7 +226,7 @@ bool Facade::hasEnabledRequester() const {
 void Facade::chooseNextRequester() {
   if (!hasEnabledRequester()) {
     index = requesters.size();
-    responeTimer.stop();
+    responseTimer.stop();
     return;
   }
 

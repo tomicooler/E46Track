@@ -15,6 +15,8 @@ class Facade : public QObject {
   Q_PROPERTY(Model *model READ model CONSTANT)
   Q_PROPERTY(DataLogger *logger READ logger CONSTANT)
   Q_PROPERTY(int delay READ delay WRITE setDelay NOTIFY delayChanged)
+  Q_PROPERTY(int responseTimeoutMs READ responseTimeoutMs WRITE
+                 setResponseTimeoutMs NOTIFY responseTimeoutMsChanged)
   Q_PROPERTY(int latency READ latency WRITE setLatency NOTIFY latencyChanged)
   Q_PROPERTY(bool hasLocation READ hasLocation CONSTANT)
 
@@ -38,6 +40,7 @@ public:
   Model *model();
   DataLogger *logger();
   int delay() const;
+  int responseTimeoutMs() const;
   int latency() const;
 
   int throttleAndRPMFrequency() const;
@@ -50,6 +53,7 @@ public:
 signals:
   void sendData(const QByteArray &data);
   void delayChanged(int delay);
+  void responseTimeoutMsChanged(int responseTimeoutMs);
   void latencyChanged(int latency);
 
   void throttleAndRPMFrequencyChanged(int throttleAndRPMFrequency);
@@ -63,6 +67,7 @@ public slots:
   void dataReceived(const QByteArray &data);
   void connected();
   void setDelay(int delay);
+  void setResponseTimeoutMs(int responseTimeoutMs);
   void setLatency(int latency);
 
   void setThrottleAndRPMFrequency(int throttleAndRPMFrequency);
@@ -85,6 +90,7 @@ private:
   DS2Parser parser;
   DataLogger m_logger;
   int m_delay{};
+  int m_responseTimeoutMs{500};
   int m_latency{};
   qint64 last_response{};
 
@@ -98,7 +104,7 @@ private:
   Location location;
   bool m_connected{false};
   bool m_hasLocation{false};
-  QTimer responeTimer;
+  QTimer responseTimer;
 };
 
 #endif // FACADE_H
