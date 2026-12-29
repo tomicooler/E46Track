@@ -38,7 +38,7 @@ jobs:
           host: 'linux'
           target: 'desktop'
           arch: 'linux_gcc_64'
-          modules: 'qtpositioning qtserialport qtconnectivity'
+          modules: 'qtpositioning qtserialport qtconnectivity qtsensors'
           cache: true
 
       - name: Configure and build App + unit tests

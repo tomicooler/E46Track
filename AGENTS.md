@@ -10,7 +10,8 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
   - `App/ds2message.h` — `DS2Message` serializer and `DS2Parser` stream parser (supports 1-byte ECU DS2 frames for DME `0x12` and 3-byte header KWP-over-DS2 frames for DSC `b829f1` / `b8f129`, both with XOR checksum).
   - `App/canframe.h`, `App/e46candecoder.h` — `CanFrame` and `E46CanDecoder` decoding 500 kbps E46 M3 PT-CAN frames (`0x316` RPM, `0x329` throttle mapped to 0.75–3.94 V, `0x1F0` front-wheel speed average, `0x1F5` steering angle).
   - `App/stncanprotocol.{h,cpp}` — STN11xx / STN21xx (OBDLink LX/MX+/SX/EX) AT/ST init handshake (`STFCP`/`STFAP`/`STM`), ASCII frame parser, and automatic `BUFFER FULL` recovery.
-  - `App/facade.{h,cpp}` — Telemetry controller (`Facade`) supporting both K-Line DS2 interleaved polling (with configurable response timeout & inter-request delay) and `PtCanStn` mode (live gauge updates + 50 Hz `Model::updated()` CSV pacing).
+  - `App/imuprocessor.h`, `App/imusensor.{h,cpp}` — Pure 3D IMU calibration/projection/EMA filter (`ImuProcessor`) + `Qt6::Sensors` (`QGyroscope`/`QAccelerometer` at 50 Hz) bridge supplying mount-angle-invariant yaw rate, lateral G, and slip angle in PT-CAN mode (required on Android, optional on desktop).
+  - `App/facade.{h,cpp}` — Telemetry controller (`Facade`) supporting both K-Line DS2 interleaved polling (with configurable response timeout & inter-request delay) and `PtCanStn` mode (live gauge updates, phone IMU yaw/lat-G, GPS speed suppression, and 50 Hz `Model::updated()` CSV pacing).
   - `App/requester.h` — `Requester` frequency scheduling and response length validation.
   - `App/extractors.h` — Byte extractors (`SignedTwoByteExtractor`, `SignedTwoStepByteExtractor`) and `ModelUpdater` subclasses (`Throttle`, `RPM`, `Speed`, `SteeringAngle`, `Brake`, `Yaw`, `LatG`).
   - `App/adapterframer.h` — Outgoing adapter framing strategies (`RawKline` pass-through, `DeepObdKline` Ulrich Holeschak `CanAdapterElm` 10-byte K-Line binary telegram `000212c02100003c[len_hi][len_lo]` + payload + 8-bit sum checksum, and `StnPtCan` raw ASCII pass-through).
@@ -38,7 +39,7 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
 
 ### Requirements
 - CMake 3.16+, C++17 compiler, Qt 6 (6.8 LTS or newer recommended; tested on Qt 6.12):
-  - `Bluetooth`, `Core`, `Gui`, `Quick`, `QuickControls2`, `Network`, `Positioning`, `Svg`, `LinguistTools`, plus `SerialPort` on desktop (`qt6-connectivity` provides `Qt6::Bluetooth` on Arch Linux).
+  - `Bluetooth`, `Core`, `Gui`, `Quick`, `QuickControls2`, `Network`, `Positioning`, `Svg`, `LinguistTools`, plus `SerialPort` on desktop (`qt6-connectivity` provides `Qt6::Bluetooth` on Arch Linux) and `Sensors` (`qt6-sensors`, required on Android, optional on desktop).
 - Android builds (Google Play target API 36 / 16 KB page-size compliance):
   - Recommended: `./docker/build-android.sh` (see `doc/setup-dev-env.md`).
   - Native host: Qt 6 for Android (Qt 6.10+ or Qt 6.8.5+ with 16 KB-aligned prebuilts), Android SDK Platform 36, Build-Tools 36.x, Android NDK r28+, JDK 17.

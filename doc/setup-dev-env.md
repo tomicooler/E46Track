@@ -11,10 +11,11 @@ This guide explains how to set up a development environment from scratch (Arch L
 sudo pacman -S --needed \
   base-devel git cmake ninja clang go \
   qt6-base qt6-declarative qt6-positioning qt6-serialport \
-  qt6-svg qt6-tools qt6-translations qt6-connectivity \
+  qt6-svg qt6-tools qt6-translations qt6-connectivity qt6-sensors \
   bluez bluez-utils
 ```
-- `qt6-connectivity` and `bluez*` are for upcoming Bluetooth OBD dongle support.
+- `qt6-connectivity` and `bluez*` provide Bluetooth OBD support (`Qt6::Bluetooth`).
+- `qt6-sensors` is optional on desktop Linux (required on Android for phone IMU yaw/lateral G in PT-CAN mode).
 - `go` is only needed if working on `raspberry/webapp`.
 
 ### 1.2 USB K+DCAN Serial Access (Optional — Desktop / Raspberry Pi)
@@ -134,11 +135,11 @@ QT_DIR="$HOME/Qt"
 
 # Install arm64-v8a + matching Linux host (gcc_64) via --autodesktop:
 aqt install-qt linux android "$QT_VER" android_arm64_v8a \
-  -m qtpositioning qtconnectivity --autodesktop -O "$QT_DIR"
+  -m qtpositioning qtconnectivity qtsensors --autodesktop -O "$QT_DIR"
 
 # Install armeabi-v7a (needed for multi-ABI builds):
 aqt install-qt linux android "$QT_VER" android_armv7 \
-  -m qtpositioning qtconnectivity -O "$QT_DIR"
+  -m qtpositioning qtconnectivity qtsensors -O "$QT_DIR"
 ```
 This produces:
 ```text

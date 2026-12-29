@@ -65,11 +65,11 @@ RUN mkdir -p "${ANDROID_SDK_ROOT}/cmdline-tools" \
 RUN python3 -m venv /opt/aqt-venv \
     && /opt/aqt-venv/bin/pip install --no-cache-dir aqtinstall \
     && /opt/aqt-venv/bin/aqt install-qt linux desktop "${QT_VERSION}" linux_gcc_64 \
-         -m qtpositioning qtconnectivity -O "${QT_ROOT}" \
+         -m qtpositioning qtconnectivity qtsensors -O "${QT_ROOT}" \
     && /opt/aqt-venv/bin/aqt install-qt linux android "${QT_VERSION}" android_arm64_v8a \
-         -m qtpositioning qtconnectivity -O "${QT_ROOT}" \
+         -m qtpositioning qtconnectivity qtsensors -O "${QT_ROOT}" \
     && /opt/aqt-venv/bin/aqt install-qt linux android "${QT_VERSION}" android_armv7 \
-         -m qtpositioning qtconnectivity -O "${QT_ROOT}" \
+         -m qtpositioning qtconnectivity qtsensors -O "${QT_ROOT}" \
     && rm -rf /opt/aqt-venv
 
 WORKDIR /src

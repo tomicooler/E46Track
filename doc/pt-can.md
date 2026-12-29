@@ -78,19 +78,26 @@ All multi-byte values on E46 M3 PT-CAN are **little-endian (Intel)** unless note
 - **GPS coordinates vs. CAN speed**: GPS continues recording `latitude`, `longitude`, `altitude`, and `bearing` to the 12-column CSV, while `Location::setUseGpsSpeed(false)` prevents 1 Hz GPS `GroundSpeed` fixes from overwriting the 50–100 Hz PT-CAN front-wheel speed.
 - **Dashboard & Replay visibility**:
   - In PT-CAN mode (`facade.canMode == true`), the speedometer stays enabled automatically using `0x1F0` front wheel speeds.
-  - Because street MK60 units do not broadcast brake pressure, yaw rate, or lateral G on PT-CAN, the **brake, yaw, lateral G, and slip-angle** widgets are automatically hidden live (and in Replay / exported video frames whenever those CSV columns are all `0`), preventing false slip-angle readings.
+  - When **Phone IMU** is enabled on Android (or a sensor-equipped device), **yaw rate, lateral G, and slip angle** are populated at 50 Hz with the exact same units, signs, and CSV columns as K-Line — so K-Line and PT-CAN CSVs work seamlessly in Replay and video export (only hydraulic brake pressure is omitted, and the brake pedal bar hides automatically).
+  - If Phone IMU is unavailable or turned off in Configuration, the brake, yaw, lateral G, and slip-angle widgets are hidden automatically (preventing false slip-angle readings).
 
 ---
 
-## 6. Brake Pressure, Yaw Rate, and Lateral G Caveat
+## 6. Phone IMU for Yaw Rate, Lateral G & Slip Angle (`App/imuprocessor.h`, `App/imusensor.{h,cpp}`)
 
 Standard street E46 M3 MK60 units (including M-Track coded and street CSL/ZCP flashes) do **not** broadcast analog brake pressure, yaw rate, or lateral G on PT-CAN:
 - The Bosch yaw/lateral-G cluster communicates with MK60 over a separate private **DSC Sensor CAN2** bus.
 - The front/rear brake pressure transducers are wired as analog inputs directly into MK60.
 
-Because of this, in pure PT-CAN mode on a street MK60, `brake`, `yaw`, `latg`, and `slipAngle` remain at `0`. Options to add those channels in the future:
-1. **Hybrid PT-CAN + K-Line mode** *(planned)*: Read RPM, throttle, wheel speeds, and steering from PT-CAN at 50–100 Hz while polling *only* `b8 29 f1 02 21 06 45` over K-Line Pin 8 (~15–20 Hz for brake/yaw/lat-G).
-2. **MK60 Motorsport (`MK60R`) / Sensor-bus tap**: Units that broadcast brake pressure (`0x1F8`) and yaw/lateral-G (`0x1F3`) directly on PT-CAN can be added to `E46CanDecoder`.
+To deliver full 50 Hz yaw rate, lateral G, and understeer/oversteer slip angle in PT-CAN mode without modifying the MK60 sensor bus, E46Track uses the phone's built-in 6-axis IMU (`Qt6::Sensors` `QGyroscope` + `QAccelerometer` at **50 Hz**, e.g. STMicroelectronics LSM6DSR on Google Pixel 6a — stays below Android's 200 Hz cap so no extra runtime permissions are required):
+
+- **Mount-angle-invariant yaw rate**: While parked, calibration averages 25 samples (~0.5 s) to measure the gravity vector $\vec{g}_{\text{cal}}$ (unit vertical axis $\hat{u}_{\text{up}}$) and static gyro bias $\vec{b}_{\text{gyro}}$. Live yaw rate is $\omega_{\text{yaw}} = (\vec{\omega} - \vec{b}_{\text{gyro}}) \cdot \hat{u}_{\text{up}}$, which is accurate for any rigid 3D phone mount angle (portrait, landscape, or tilted).
+- **Tilt-compensated lateral G**: Subtracts $\vec{g}_{\text{cal}}$ and projects linear acceleration onto the horizontal left axis $\hat{u}_{\text{left}}$ for the chosen mount preset in **Settings → Configuration** (*Facing driver*, *Flat screen up*, or *Facing forward*).
+- **Exact MK60 sign parity**: Left turn = `+yaw` (°/s) and `+latg` (g); right turn = `-yaw` and `-latg`.
+- **Disabled in K-Line mode**: Phone IMU only runs in PT-CAN mode so it never conflicts with MK60's Bosch sensors in K-Line mode.
+- **Mount tip**: Use a **rigid** dash/vent/windshield mount and tap **Calibrate IMU** while parked on level ground (it also auto-calibrates on PT-CAN connect if not yet calibrated).
+
+*(Hydraulic brake pressure still requires K-Line mode, a future Hybrid PT-CAN + K-Line `21 06` mode, or an MK60 Motorsport `MK60R` unit.)*
 
 ---
 
