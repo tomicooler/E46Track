@@ -8,8 +8,13 @@
 
 namespace {
 
-static const inline QByteArray acknowledgement = QByteArray::fromHex("a0");
-static const inline QByteArray dscResponse = QByteArray::fromHex("b8f129");
+enum RequesterIndex : size_t {
+  DscSteeringAngle = 0,
+  DmeThrottleAndRpm = 1,
+  DscBrakeYawLatg = 2,
+  DmeSpeed = 3,
+  DscOffsets = 4,
+};
 
 bool isResponse(const DS2Message &message) {
   return message.data.startsWith(QByteArray::fromHex("a0")) ||
@@ -20,13 +25,28 @@ bool isResponse(const DS2Message &message) {
 
 Facade::Facade(QObject *parent)
     : QObject(parent), m_model(std::make_shared<Model>()),
+      // Interleave DSC (0x29) and DME (0x12) requests to minimize back-to-back
+      // hits on the same ECU and give each ECU turnaround breathing room.
       requesters{
+          Requester{DS2Message{QByteArray::fromHex("b829f1"),
+                               QByteArray::fromHex("2201f5")},
+                    {std::make_shared<SteeringAngle>()},
+                    m_model,
+                    m_dscSteeringAngleFrequency,
+                    quint8{12}},
           Requester{DS2Message{QByteArray::fromHex("12"),
                                QByteArray::fromHex("0b03")},
                     {std::make_shared<Throttle>(), std::make_shared<RPM>()},
                     m_model,
                     m_throttleAndRPMFrequency,
                     quint8{36}},
+          Requester{DS2Message{QByteArray::fromHex("b829f1"),
+                               QByteArray::fromHex("2106")},
+                    {std::make_shared<Brake>(), std::make_shared<Yaw>(),
+                     std::make_shared<LatG>()},
+                    m_model,
+                    m_dscBrakeYawLatgFrequency,
+                    quint8{15}},
           Requester{DS2Message{QByteArray::fromHex("12"),
                                QByteArray::fromHex("0b13")},
                     {std::make_shared<Speed>()},
@@ -38,20 +58,7 @@ Facade::Facade(QObject *parent)
                     {}, // DSC offsets, must be sent
                     m_model,
                     m_dscOffsetsFrequency,
-                    quint8{12}},
-          Requester{DS2Message{QByteArray::fromHex("b829f1"),
-                               QByteArray::fromHex("2201f5")},
-                    {std::make_shared<SteeringAngle>()},
-                    m_model,
-                    m_dscSteeringAngleFrequency,
-                    quint8{12}},
-          Requester{DS2Message{QByteArray::fromHex("b829f1"),
-                               QByteArray::fromHex("2106")},
-                    {std::make_shared<Brake>(), std::make_shared<Yaw>(),
-                     std::make_shared<LatG>()},
-                    m_model,
-                    m_dscBrakeYawLatgFrequency,
-                    quint8{15}}},
+                    quint8{12}}},
       location(m_model), m_hasLocation(location.hasLocation()) {
   logger()->setModel(m_model);
   logger()->setHasLocation(location.hasLocation());
@@ -167,7 +174,7 @@ void Facade::setThrottleAndRPMFrequency(int throttleAndRPMFrequency) {
     return;
 
   m_throttleAndRPMFrequency = throttleAndRPMFrequency;
-  requesters.at(0).setFrequency(m_throttleAndRPMFrequency);
+  requesters.at(DmeThrottleAndRpm).setFrequency(m_throttleAndRPMFrequency);
   emit throttleAndRPMFrequencyChanged(m_throttleAndRPMFrequency);
   resumeIfIdle();
 }
@@ -177,7 +184,7 @@ void Facade::setSpeedFrequency(int speedFrequency) {
     return;
 
   m_speedFrequency = speedFrequency;
-  requesters.at(1).setFrequency(m_speedFrequency);
+  requesters.at(DmeSpeed).setFrequency(m_speedFrequency);
   emit speedFrequencyChanged(m_speedFrequency);
   resumeIfIdle();
 }
@@ -187,7 +194,7 @@ void Facade::setDscOffsetsFrequency(int dscOffsetsFrequency) {
     return;
 
   m_dscOffsetsFrequency = dscOffsetsFrequency;
-  requesters.at(2).setFrequency(m_dscOffsetsFrequency);
+  requesters.at(DscOffsets).setFrequency(m_dscOffsetsFrequency);
   emit dscOffsetsFrequencyChanged(m_dscOffsetsFrequency);
   resumeIfIdle();
 }
@@ -197,7 +204,7 @@ void Facade::setDscSteeringAngleFrequency(int dscSteeringAngleFrequency) {
     return;
 
   m_dscSteeringAngleFrequency = dscSteeringAngleFrequency;
-  requesters.at(3).setFrequency(m_dscSteeringAngleFrequency);
+  requesters.at(DscSteeringAngle).setFrequency(m_dscSteeringAngleFrequency);
   emit dscSteeringAngleFrequencyChanged(m_dscSteeringAngleFrequency);
   resumeIfIdle();
 }
@@ -207,7 +214,7 @@ void Facade::setDscBrakeYawLatgFrequency(int dscBrakeYawLatgFrequency) {
     return;
 
   m_dscBrakeYawLatgFrequency = dscBrakeYawLatgFrequency;
-  requesters.at(4).setFrequency(m_dscBrakeYawLatgFrequency);
+  requesters.at(DscBrakeYawLatg).setFrequency(m_dscBrakeYawLatgFrequency);
   emit dscBrakeYawLatgFrequencyChanged(m_dscBrakeYawLatgFrequency);
   resumeIfIdle();
 }
