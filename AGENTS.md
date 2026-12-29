@@ -83,4 +83,10 @@ go run main.go
 - **Android Overrides**: Changes to `App/Store.qml` or `App/SerialPort.qml` may also need mirroring in `App/+android/Store.qml` or `App/+android/SerialPort.qml`.
 - **Android Permissions & Storage**: Use Qt 6's `QCoreApplication::requestPermission()` (`QLocationPermission`, and future `QBluetoothPermission`) rather than removed Qt 5 `QtAndroid` APIs. Do not re-add `WRITE_EXTERNAL_STORAGE`/`READ_EXTERNAL_STORAGE` (disallowed for Google Play API 33+); handle `content://` URIs directly with `QFile`.
 - **Tracked IDE File**: `App/CMakeLists.txt.user` is committed in git; avoid modifying it unless intentionally cleaning up repo hygiene.
-- **Tests**: There is currently no automated test suite. When adding protocol/parser/extractor logic, prefer adding unit tests (e.g., `QtTest` / CTest) covering `DS2Parser`, `extractors.h`, and `Requester` since they are self-contained.
+- **Tests**: Unit tests live in `App/tests/` using `Qt6::Test` and `CTest` (enabled automatically on desktop builds when `BUILD_TESTING=ON`, skipped on Android). Run with:
+  ```bash
+  cmake -S App -B build-App -G Ninja -DBUILD_TESTING=ON
+  cmake --build build-App
+  QT_QPA_PLATFORM=offscreen ctest --test-dir build-App --output-on-failure
+  ```
+  PRs and pushes to `master`/`main` are checked by `.github/workflows/ci.yml`.
