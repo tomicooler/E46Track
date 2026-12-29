@@ -15,6 +15,7 @@ KEY_ALIAS=""
 VERIFY=1
 ALL_ABIS=1
 GRADLE_CACHE="${HOME}/.cache/e46track-gradle"
+ANDROID_CACHE="${HOME}/.cache/e46track-android"
 
 usage() {
   cat <<EOF
@@ -134,12 +135,13 @@ if [[ "${BUILD_IMAGE}" -eq 1 ]] || ! docker image inspect "${IMAGE}" >/dev/null 
   docker build -f "${REPO_ROOT}/docker/android.Dockerfile" -t "${IMAGE}" "${REPO_ROOT}"
 fi
 
-mkdir -p "${GRADLE_CACHE}"
+mkdir -p "${GRADLE_CACHE}" "${ANDROID_CACHE}"
 
 DOCKER_ARGS=(
   --rm
   --user "$(id -u):$(id -g)"
   -e HOME=/tmp
+  -e ANDROID_USER_HOME=/android-user-home
   -e GRADLE_USER_HOME=/gradle-cache
   -e "E46_TARGET=${TARGET}"
   -e "E46_BUILD_TYPE=${BUILD_TYPE}"
@@ -149,6 +151,8 @@ DOCKER_ARGS=(
   -e "E46_VERIFY=${VERIFY}"
   -v "${REPO_ROOT}:/src"
   -v "${GRADLE_CACHE}:/gradle-cache"
+  -v "${ANDROID_CACHE}:/android-user-home"
+  -v "${ANDROID_CACHE}:/tmp/.android"
   -w /src
 )
 
