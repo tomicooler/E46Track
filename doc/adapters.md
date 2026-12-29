@@ -91,8 +91,8 @@ On E46 M3, the 500 kbps powertrain CAN bus (**PT-CAN**, twisted pair behind the 
   - `0x329` (DME2): **Throttle / pedal position**, coolant temp, brake/clutch switches
   - `0x1F0` (MK60): **All 4 wheel speeds** (vehicle speed)
   - `0x1F5` (LWS / MK60): **Steering angle**
-  - `0x1F8` (MK60): **Brake line pressure** *(present on many MK60 variants)*
-  - `0x1F3` (MK60): **Yaw rate & lateral acceleration** *(broadcast on **CSL `0401` / ZCP** MK60 firmware; coding M-Track mode alone on standard M3 firmware does not enable `0x1F3` — stock MK60 keeps yaw/lat-G on its private sensor CAN2, readable via K-Line `21 06`)*
+  - `0x153` (MK60): Vehicle speed & binary brake light switch
+  - **Brake pressure & Yaw / Lateral G caveat:** Standard RWD E46 MK60 units (including M-Track coded and street CSL/ZCP MK60 firmware) do **not** natively broadcast brake pressure or yaw/lateral-G on PT-CAN (the Bosch yaw/lat-G sensor sits on MK60's private **DSC Sensor CAN2**, `0x130`/`0x131`/`0x132`). Only Continental Motorsport (`MK60R`) firmware or tapping the analog/sensor bus exposes them over CAN; on street MK60 units, polling `b8 29 f1 02 21 06 45` over K-Line (optionally alongside PT-CAN for ~20 Hz brake/yaw/lat-G + 50–100 Hz everything else) keeps all 7 telemetry channels without losing street DSC.
 - **Adapter note for passive PT-CAN sniffing**:
   - Standard `CanAdapterElm` firmware on PIC18F25K80 is designed for **BMW diagnostic ISO-TP CAN (`0x6F1` -> `0x6xx`)** rather than passive raw CAN monitoring.
   - Reading passive 50–100 Hz PT-CAN broadcasts in Phase 3 will either require a passive-CAN-capable adapter (e.g., `SLCAN` / `SocketCAN` / `STN11xx`/`ELM327 ATMA` / ESP32 CAN bridge) or a custom firmware mode on the PIC18F25K80 that forwards filtered passive CAN IDs (`0x316`, `0x329`, `0x1F0`, `0x1F5`, `0x1F8`, `0x1F3`).
