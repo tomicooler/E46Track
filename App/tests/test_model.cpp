@@ -29,10 +29,14 @@ private slots:
     QCOMPARE(brakeSpy.count(), 1);
   }
 
-  void dataRoundTripTelemetryFields() {
+  void dataRoundTripAllFieldsIncludingLocation() {
     Model model;
     Model::Data d;
     d.timestamp = 1700000000000LL;
+    d.latitude = 47.497913;
+    d.longitude = 19.040236;
+    d.altitude = 125.4;
+    d.bearing = 182.5;
     d.speed = 88.0;
     d.brake = 12.5;
     d.steeringAngle = -35.0;
@@ -44,6 +48,10 @@ private slots:
     model.setData(d);
     const Model::Data out = model.data();
     QCOMPARE(out.timestamp, d.timestamp);
+    QCOMPARE(out.latitude, d.latitude);
+    QCOMPARE(out.longitude, d.longitude);
+    QCOMPARE(out.altitude, d.altitude);
+    QCOMPARE(out.bearing, d.bearing);
     QCOMPARE(out.speed, d.speed);
     QCOMPARE(out.brake, d.brake);
     QCOMPARE(out.steeringAngle, d.steeringAngle);

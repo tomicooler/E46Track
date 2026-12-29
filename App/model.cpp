@@ -126,6 +126,10 @@ void Model::setLatg(double latg) {
 
 void Model::setData(const Model::Data &data) {
   setTimestamp(data.timestamp);
+  setLatitude(data.latitude);
+  setLongitude(data.longitude);
+  setAltitude(data.altitude);
+  setBearing(data.bearing);
   setSpeed(data.speed);
   setBrake(data.brake);
   setSteeringAngle(data.steeringAngle);
