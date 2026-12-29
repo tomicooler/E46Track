@@ -9,23 +9,23 @@ Item {
     property alias bluetooth: bluetooth
     property alias infoDialog: infoDialog
     property string activeTransport: "bluetooth"
-    property alias model: facade.model
+    property alias model: facadeObject.model
     property alias serial: serial
     property bool serialAvailable: false
-    property alias logger: facade.logger
-    property alias latencyMs: facade.latency
-    property alias facade: facade
+    property alias logger: facadeObject.logger
+    property alias latencyMs: facadeObject.latency
+    property alias facade: facadeObject
     property int wifiDelay: 0
     property int bluetoothDelay: 0
     property double steeringRatio: 15.4
 
     Component.onCompleted: {
-        facade.setDelay(bluetoothDelay);
-        facade.model.setSteeringRatio(steeringRatio);
+        facadeObject.setDelay(bluetoothDelay);
+        facadeObject.model.setSteeringRatio(steeringRatio);
     }
 
     Connections {
-        target: facade.model
+        target: facadeObject.model
         function onSteeringRatioChanged(ratio) {
             storeRoot.steeringRatio = ratio;
         }
@@ -41,7 +41,7 @@ Item {
     }
 
     Facade {
-        id: facade
+        id: facadeObject
 
         onSendData: function(data) {
             if (activeTransport === "bluetooth") {
@@ -53,22 +53,22 @@ Item {
 
         onDelayChanged: {
             if (activeTransport === "bluetooth") {
-                storeRoot.bluetoothDelay = facade.delay;
+                storeRoot.bluetoothDelay = facadeObject.delay;
             } else {
-                storeRoot.wifiDelay = facade.delay;
+                storeRoot.wifiDelay = facadeObject.delay;
             }
         }
     }
 
     Settings {
-        property alias throttleAndRPMFrequency: facade.throttleAndRPMFrequency
-        property alias speedFrequency: facade.speedFrequency
-        property alias dscOffsetsFrequency: facade.dscOffsetsFrequency
-        property alias dscSteeringAngleFrequency: facade.dscSteeringAngleFrequency
-        property alias dscBrakeYawLatgFrequency: facade.dscBrakeYawLatgFrequency
+        property alias throttleAndRPMFrequency: facadeObject.throttleAndRPMFrequency
+        property alias speedFrequency: facadeObject.speedFrequency
+        property alias dscOffsetsFrequency: facadeObject.dscOffsetsFrequency
+        property alias dscSteeringAngleFrequency: facadeObject.dscSteeringAngleFrequency
+        property alias dscBrakeYawLatgFrequency: facadeObject.dscBrakeYawLatgFrequency
         property alias wifiDelay: storeRoot.wifiDelay
         property alias bluetoothDelay: storeRoot.bluetoothDelay
-        property alias responseTimeoutMs: facade.responseTimeoutMs
+        property alias responseTimeoutMs: facadeObject.responseTimeoutMs
         property alias steeringRatio: storeRoot.steeringRatio
     }
 
@@ -77,19 +77,19 @@ Item {
 
         onConnected: {
             activeTransport = "wifi";
-            facade.setDelay(storeRoot.wifiDelay);
-            facade.connected();
+            facadeObject.setDelay(storeRoot.wifiDelay);
+            facadeObject.connected();
         }
 
         onDisconnected: {
             if (activeTransport === "wifi") {
-                facade.disconnected();
+                facadeObject.disconnected();
             }
         }
 
         onDataReceived: function(data) {
             if (activeTransport === "wifi") {
-                facade.dataReceived(data);
+                facadeObject.dataReceived(data);
             }
         }
 
@@ -103,19 +103,19 @@ Item {
 
         onConnected: {
             activeTransport = "bluetooth";
-            facade.setDelay(storeRoot.bluetoothDelay);
-            facade.connected();
+            facadeObject.setDelay(storeRoot.bluetoothDelay);
+            facadeObject.connected();
         }
 
         onDisconnected: {
             if (activeTransport === "bluetooth") {
-                facade.disconnected();
+                facadeObject.disconnected();
             }
         }
 
         onDataReceived: function(data) {
             if (activeTransport === "bluetooth") {
-                facade.dataReceived(data);
+                facadeObject.dataReceived(data);
             }
         }
 

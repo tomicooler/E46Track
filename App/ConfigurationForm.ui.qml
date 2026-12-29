@@ -31,7 +31,7 @@ Page {
             spacing: 12
 
             Item {
-                height: 4
+                Layout.preferredHeight: 4
             }
 
             Label {
@@ -370,7 +370,7 @@ Page {
             }
 
             Item {
-                height: 12
+                Layout.preferredHeight: 12
             }
         }
     }

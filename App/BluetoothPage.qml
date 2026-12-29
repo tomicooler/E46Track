@@ -13,7 +13,7 @@ BluetoothPageForm {
 
     deviceList.model: bluetooth ? bluetooth.devices : []
     deviceList.onActivated: {
-        var dev = selectedDevice();
+        let dev = selectedDevice();
         if (dev) {
             savedDeviceName = dev.name;
             savedDeviceAddress = dev.address;
@@ -57,7 +57,7 @@ BluetoothPageForm {
         if (bluetooth.isConnected) {
             bluetooth.disconnectFromDevice();
         } else {
-            var dev = selectedDevice();
+            let dev = selectedDevice();
             if (!dev)
                 return;
             savedDeviceName = dev.name;

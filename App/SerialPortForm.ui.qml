@@ -29,8 +29,8 @@ Page {
             id: bauds
         }
         Rectangle {
-            width: 3
-            height: 3
+            Layout.preferredWidth: 3
+            Layout.preferredHeight: 3
             color: "transparent"
         }
         Button {

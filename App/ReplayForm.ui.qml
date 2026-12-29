@@ -15,7 +15,7 @@ Page {
     property alias dashWidth: dashWidth
     property alias slider: slider
     property alias position: position
-    property alias size: size
+    property alias size: sizeLabel
 
     width: 640
     height: 480
@@ -65,7 +65,7 @@ Page {
             }
 
             Label {
-                id: size
+                id: sizeLabel
                 Layout.rightMargin: 5
             }
         }

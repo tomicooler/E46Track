@@ -30,7 +30,7 @@ Page {
             spacing: 12
 
             Item {
-                height: 8
+                Layout.preferredHeight: 8
             }
 
             GridLayout {
@@ -69,8 +69,8 @@ Page {
                 }
 
                 Item {
-                    width: 1
-                    height: 1
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 1
                 }
                 Button {
                     id: connectButton

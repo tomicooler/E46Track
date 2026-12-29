@@ -39,7 +39,7 @@ ConfigurationForm {
     }
 
     function syncRackPreset(ratio) {
-        for (var i = 0; i < rackPresetRatios.length; ++i) {
+        for (let i = 0; i < rackPresetRatios.length; ++i) {
             if (Math.abs(rackPresetRatios[i] - ratio) < 0.05) {
                 steeringRackPreset.currentIndex = i;
                 return;
@@ -109,7 +109,7 @@ ConfigurationForm {
     }
     steeringRatio.onValueChanged: {
         if (!initializing && facade && facade.model) {
-            var r = steeringRatio.value / 10.0;
+            let r = steeringRatio.value / 10.0;
             facade.model.setSteeringRatio(r);
             syncRackPreset(r);
         }
