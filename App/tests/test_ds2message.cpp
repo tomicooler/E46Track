@@ -100,6 +100,38 @@ private slots:
     QVERIFY(msg.has_value());
     QCOMPARE(msg->data, QByteArray::fromHex("0b03"));
   }
+
+  void handlesShortLengthWithoutUnderflow() {
+    DS2Parser parser;
+    // 1-byte ECU with bogus lengths 0, 1, 2 must not underflow dataSize
+    QByteArray buf = QByteArray::fromHex("12000102");
+    QVERIFY(!parser.parse(buf).has_value());
+    QVERIFY(buf.size() < 3);
+  }
+
+  void resyncsAfterNoiseByteBeforeRealDmeResponse() {
+    DS2Parser parser;
+    // Leading noise byte (0x00) before a real 39-byte DME response.
+    // Byte 1 is 0x12 (18) < 40, so the old parser swallowed 18 bytes and
+    // destroyed the response; byte-by-byte resync recovers it intact.
+    const QByteArray dmeResp = QByteArray::fromHex(
+        "1227a01fe7036606d1094d01e940848c5f2e3c888181a1087100043b043300d000c100"
+        "d3505be7");
+    QByteArray buf = QByteArray::fromHex("00") + dmeResp;
+    const auto msg = parser.parse(buf);
+    QVERIFY(msg.has_value());
+    QCOMPARE(msg->ecu, QByteArray::fromHex("12"));
+    QCOMPARE(msg->data.size(), 36);
+    QVERIFY(buf.isEmpty());
+  }
+
+  void longEcuLargeLengthDoesNotOverflowUint8() {
+    DS2Parser parser;
+    // 3-byte ECU + length 0xfc (252) -> packetSize 257 (must NOT wrap to 1)
+    QByteArray buf = QByteArray::fromHex("b829f1fc010203");
+    QVERIFY(!parser.parse(buf).has_value());
+    QCOMPARE(buf, QByteArray::fromHex("b829f1fc010203"));
+  }
 };
 
 QTEST_MAIN(TestDS2Message)

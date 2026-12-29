@@ -32,49 +32,48 @@ class DS2Parser {
 public:
   std::optional<DS2Message> parse(QByteArray &data) {
     // [ECU ADDRESS] [LENGTH] [DATA1] [DATAN] [CHECKSUM]
-    if (data.size() < 3)
-      return std::nullopt;
+    while (data.size() >= 3) {
+      const int ecuSize = [&]() -> int {
+        for (const auto &ecu : knownLongEcus) {
+          if (data.startsWith(ecu))
+            return ecu.size();
+        }
+        return 1;
+      }();
 
-    quint8 ecuSize = [&]() -> quint8 {
-      for (const auto &ecu : knownLongEcus) {
-        if (data.startsWith(ecu))
-          return ecu.size();
+      if (data.size() < ecuSize + 1)
+        return std::nullopt;
+
+      const int atEcuSize = static_cast<quint8>(data.at(ecuSize));
+
+      if (ecuSize == 1 && atEcuSize < 3) {
+        data.remove(0, 1);
+        continue;
       }
-      return 1;
-    }();
 
-    struct Length {
-      quint8 packetSize{};
-      quint8 dataSize{};
-    };
+      const int packetSize =
+          ecuSize == 1 ? atEcuSize : ecuSize + atEcuSize + 2;
+      const int dataSize = ecuSize == 1 ? atEcuSize - ecuSize - 2 : atEcuSize;
 
-    if (data.size() < (ecuSize + 1))
-      return std::nullopt;
+      if (data.size() < packetSize)
+        return std::nullopt;
 
-    const Length length = [&]() -> Length {
-      quint8 atEcuSize = data.at(ecuSize);
-      return ecuSize == quint8{1}
-                 ? Length{std::max(atEcuSize, static_cast<quint8>(3)),
-                          static_cast<quint8>(atEcuSize - ecuSize - 2)}
-                 : Length{static_cast<quint8>(ecuSize + atEcuSize + 2),
-                          atEcuSize};
-    }();
+      char checksum = 0;
+      for (int i = 0; i < packetSize - 1; ++i)
+        checksum ^= data.at(i);
 
-    if (data.size() < length.packetSize)
-      return std::nullopt;
+      if (checksum != data.at(packetSize - 1)) {
+        data.remove(0, 1);
+        continue;
+      }
 
-    const QByteArray msg = data.left(length.packetSize);
-    data.remove(0, msg.size());
+      const QByteArray msg = data.left(packetSize);
+      data.remove(0, packetSize);
 
-    char checksum = 0;
-    for (int i = 0; i < msg.size() - 1; ++i)
-      checksum ^= msg.at(i);
+      return DS2Message{msg.mid(0, ecuSize), msg.mid(ecuSize + 1, dataSize)};
+    }
 
-    if (checksum != msg.at(msg.size() - 1))
-      return std::nullopt;
-
-    return DS2Message{msg.mid(0, ecuSize),
-                      msg.mid(ecuSize + 1, length.dataSize)};
+    return std::nullopt;
   }
 
 private:
