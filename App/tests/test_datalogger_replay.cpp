@@ -102,6 +102,11 @@ private slots:
     QVERIFY(!replay.hasSpeed());
     // 100 ms gap at 60 fps -> 6 interpolated frames + 2 endpoints = 8 frames
     QCOMPARE(replay.size(), 8);
+    // Verify GPS fields are populated on replay model
+    QCOMPARE(replay.model()->latitude(), 47.5);
+    QCOMPARE(replay.model()->longitude(), 19.0);
+    QCOMPARE(replay.model()->altitude(), 120.0);
+    QCOMPARE(replay.model()->bearing(), 90.0);
 
     const QString exportDir = replay.exportDirectory();
     QVERIFY(QDir(exportDir).exists());
@@ -144,6 +149,34 @@ private slots:
     replay.loadUrl(QUrl::fromLocalFile(emptyPath));
     QCOMPARE(errorSpy.count(), 2);
     QCOMPARE(replay.size(), 0);
+  }
+
+  void ignoresTrailingBlankLinesAndGuardsZeroIndexExport() {
+    const QString csvPath = tempHome.filePath("single_with_blank.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write("header\n1000,0,0,0,1.0,1500,0,0\n\n");
+    f.close();
+
+    ReplayModel replay;
+    QSignalSpy errorSpy(&replay, &ReplayModel::error);
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(errorSpy.count(), 0);
+    QCOMPARE(replay.size(), 1);
+
+    // Calling currentFrameExported twice at index 0 must not read index -1
+    const QString exportDir = replay.exportDirectory();
+    QVERIFY(QDir(exportDir).exists());
+    replay.writeFFmpegHelper();
+    replay.currentFrameExported("0000000000.png");
+    replay.currentFrameExported("0000000001.png");
+    QVERIFY(QFile::exists(exportDir + "/input.txt"));
+  }
+
+  void dataLoggerIgnoresLoggingWithoutModel() {
+    DataLogger logger;
+    logger.setLogging(true);
+    QVERIFY(!logger.logging());
   }
 
 private:

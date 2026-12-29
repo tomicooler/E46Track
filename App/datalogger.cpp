@@ -55,6 +55,8 @@ void DataLogger::setLogging(bool logging) {
     return;
 
   if (logging) {
+    if (!model)
+      return;
     setStartTime(QDateTime::currentMSecsSinceEpoch());
     setElapsedTime(0);
     QStringList locations =

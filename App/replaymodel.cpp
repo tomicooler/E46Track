@@ -58,11 +58,17 @@ void ReplayModel::loadUrl(const QUrl &url) {
   bool skip_header = true;
   m_hasSpeed = false;
   while (!stream.atEnd()) {
-    QStringList fields = stream.readLine().split(',');
+    const QString line = stream.readLine();
     if (skip_header) {
       skip_header = false;
       continue;
     }
+
+    if (line.trimmed().isEmpty()) {
+      continue;
+    }
+
+    const QStringList fields = line.split(',');
 
     if (fields.size() != 8 &&
         fields.size() != 12) { // ugly but good enough for me :)
@@ -185,18 +191,22 @@ void ReplayModel::playPause() {
 
 void ReplayModel::writeFFmpegHelper() {
   QFile helper{QString{"%1/ffmpeg.sh"}.arg(m_exportDir)};
-  helper.open(QFile::WriteOnly);
-  helper.write("#!/bin/bash\n");
-  helper.write("ffmpeg -f concat -i input.txt output.mp4\n");
-  helper.setPermissions(helper.permissions() | QFile::Permission::ExeUser);
+  if (helper.open(QFile::WriteOnly)) {
+    helper.write("#!/bin/bash\n");
+    helper.write("ffmpeg -f concat -i input.txt output.mp4\n");
+    helper.setPermissions(helper.permissions() | QFile::Permission::ExeUser);
+  }
   m_FFmpegConcat.reset();
 }
 
 void ReplayModel::currentFrameExported(const QString &frameFilename) {
   if (!m_FFmpegConcat) {
     m_FFmpegConcat.emplace(QString{"%1/input.txt"}.arg(m_exportDir));
-    m_FFmpegConcat.value().open(QFile::WriteOnly);
-  } else {
+    if (!m_FFmpegConcat.value().open(QFile::WriteOnly)) {
+      m_FFmpegConcat.reset();
+      return;
+    }
+  } else if (index() > 0 && index() < m_sequence.size()) {
     m_FFmpegConcat.value().write(
         QString{"duration %1\n"}
             .arg(QString::number(
