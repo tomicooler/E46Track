@@ -23,8 +23,11 @@ find_package(Qt6 REQUIRED COMPONENTS
   LinguistTools
 )
 
-if(NOT ANDROID)
+if(ANDROID)
+  find_package(Qt6 REQUIRED COMPONENTS Sensors)
+else()
   find_package(Qt6 REQUIRED COMPONENTS SerialPort)
+  find_package(Qt6 QUIET COMPONENTS Sensors)
 endif()
 
 add_library(e46track_core STATIC
@@ -33,6 +36,9 @@ add_library(e46track_core STATIC
   bluetoothinterface.h
   canframe.h
   e46candecoder.h
+  imuprocessor.h
+  imusensor.cpp
+  imusensor.h
   stncanprotocol.cpp
   stncanprotocol.h
   slipangle.h
@@ -67,6 +73,11 @@ target_link_libraries(e46track_core PUBLIC
   Qt6::Svg
   Qt6::Positioning
 )
+
+if(Qt6Sensors_FOUND)
+  target_link_libraries(e46track_core PUBLIC Qt6::Sensors)
+  target_compile_definitions(e46track_core PUBLIC E46TRACK_HAS_SENSORS)
+endif()
 
 if(NOT ANDROID)
   target_sources(e46track_core PRIVATE
