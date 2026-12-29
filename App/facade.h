@@ -17,6 +17,8 @@ class Facade : public QObject {
   Q_PROPERTY(DataLogger *logger READ logger CONSTANT)
   Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)
   Q_PROPERTY(bool canMode READ canMode NOTIFY modeChanged)
+  Q_PROPERTY(bool hasDscBrakeYawLatg READ hasDscBrakeYawLatg NOTIFY
+                 hasDscBrakeYawLatgChanged)
   Q_PROPERTY(int delay READ delay WRITE setDelay NOTIFY delayChanged)
   Q_PROPERTY(int responseTimeoutMs READ responseTimeoutMs WRITE
                  setResponseTimeoutMs NOTIFY responseTimeoutMsChanged)
@@ -50,6 +52,7 @@ public:
   DataLogger *logger();
   int mode() const;
   bool canMode() const;
+  bool hasDscBrakeYawLatg() const;
   int delay() const;
   int responseTimeoutMs() const;
   int latency() const;
@@ -64,6 +67,7 @@ public:
 signals:
   void sendData(const QByteArray &data);
   void modeChanged(int mode);
+  void hasDscBrakeYawLatgChanged(bool available);
   void canError(const QString &message);
   void delayChanged(int delay);
   void responseTimeoutMsChanged(int responseTimeoutMs);

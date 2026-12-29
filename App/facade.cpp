@@ -86,6 +86,10 @@ int Facade::mode() const { return static_cast<int>(m_mode); }
 
 bool Facade::canMode() const { return m_mode == PtCanStn; }
 
+bool Facade::hasDscBrakeYawLatg() const {
+  return m_mode == KlineDs2 && m_dscBrakeYawLatgFrequency > 0;
+}
+
 int Facade::delay() const { return m_delay; }
 
 int Facade::responseTimeoutMs() const { return m_responseTimeoutMs; }
@@ -193,9 +197,13 @@ void Facade::setMode(int mode) {
   if (m_mode == next)
     return;
 
+  const bool prevDsc = hasDscBrakeYawLatg();
   m_mode = next;
   updateGpsSpeedSource();
   emit modeChanged(static_cast<int>(m_mode));
+  if (prevDsc != hasDscBrakeYawLatg()) {
+    emit hasDscBrakeYawLatgChanged(hasDscBrakeYawLatg());
+  }
 }
 
 void Facade::setDelay(int delay) {
@@ -270,9 +278,13 @@ void Facade::setDscBrakeYawLatgFrequency(int dscBrakeYawLatgFrequency) {
   if (m_dscBrakeYawLatgFrequency == dscBrakeYawLatgFrequency)
     return;
 
+  const bool prevDsc = hasDscBrakeYawLatg();
   m_dscBrakeYawLatgFrequency = dscBrakeYawLatgFrequency;
   requesters.at(DscBrakeYawLatg).setFrequency(m_dscBrakeYawLatgFrequency);
   emit dscBrakeYawLatgFrequencyChanged(m_dscBrakeYawLatgFrequency);
+  if (prevDsc != hasDscBrakeYawLatg()) {
+    emit hasDscBrakeYawLatgChanged(hasDscBrakeYawLatg());
+  }
   resumeIfIdle();
 }
 

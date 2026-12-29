@@ -248,6 +248,38 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(replay.index(), 2, 1000);
   }
 
+  void detectsPresenceOfBrakeYawAndLatgChannels() {
+    // PT-CAN style CSV: speed/steering/throttle/rpm present, DSC channels 0
+    const QString ptCanPath = tempHome.filePath("ptcan_only.csv");
+    QFile f1(ptCanPath);
+    QVERIFY(f1.open(QFile::WriteOnly | QFile::Text));
+    f1.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+             "1000,110.0,0.0,25.0,2.5,4500,0.0,0.0\n"
+             "1020,112.0,0.0,26.0,2.6,4600,0.0,0.0\n");
+    f1.close();
+
+    ReplayModel replay;
+    replay.loadUrl(QUrl::fromLocalFile(ptCanPath));
+    QVERIFY(replay.hasSpeed());
+    QVERIFY(!replay.hasBrake());
+    QVERIFY(!replay.hasYaw());
+    QVERIFY(!replay.hasLatg());
+
+    // K-Line CSV with DSC channels populated
+    const QString klinePath = tempHome.filePath("kline_full.csv");
+    QFile f2(klinePath);
+    QVERIFY(f2.open(QFile::WriteOnly | QFile::Text));
+    f2.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+             "1000,90.0,35.0,-40.0,0.75,3800,-18.5,-0.65\n");
+    f2.close();
+
+    replay.loadUrl(QUrl::fromLocalFile(klinePath));
+    QVERIFY(replay.hasSpeed());
+    QVERIFY(replay.hasBrake());
+    QVERIFY(replay.hasYaw());
+    QVERIFY(replay.hasLatg());
+  }
+
 private:
   QTemporaryDir tempHome;
 };

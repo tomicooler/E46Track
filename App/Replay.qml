@@ -87,6 +87,10 @@ ReplayForm {
 
     dashboard.kmphDisabled: !replaymodel.hasSpeed
     dashboard.kmphLabel.visible: !dashboard.kmphDisabled || !exportButton.checked
+    dashboard.brakeVisible: replaymodel.hasBrake
+    dashboard.yawVisible: replaymodel.hasYaw
+    dashboard.latgVisible: replaymodel.hasLatg
+    dashboard.slipAngleVisible: replaymodel.hasYaw
     dashboard.model: replaymodel.model
     dashboard.width: Number(dashWidth.text)
 }

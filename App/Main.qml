@@ -6,6 +6,7 @@ MainForm {
     property DataLogger logger
     property int latencyMs
     property bool kmphDisabled
+    property bool hasDscTelemetry: true
 
     startTimeLabel.text: new Date(logger.startTime).toLocaleString(Qt.locale(), "MM-dd hh:mm:ss")
     elapsedTimeLabel.text: new Date(logger.elapsedTime).toLocaleString(Qt.locale(), "mm:ss")
@@ -16,5 +17,9 @@ MainForm {
     }
     dashboard.model: model
     dashboard.kmphDisabled: kmphDisabled
+    dashboard.brakeVisible: hasDscTelemetry
+    dashboard.yawVisible: hasDscTelemetry
+    dashboard.latgVisible: hasDscTelemetry
+    dashboard.slipAngleVisible: hasDscTelemetry
     dashboard.elapsed: logger.elapsedTime
 }

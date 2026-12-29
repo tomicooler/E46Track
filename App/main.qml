@@ -111,6 +111,7 @@ ApplicationWindow {
             logger: store.logger
             latencyMs: store.latencyMs
             kmphDisabled: !store.facade.canMode && store.facade.speedFrequency == 0 && !store.facade.hasLocation
+            hasDscTelemetry: store.facade.hasDscBrakeYawLatg
         }
     }
 

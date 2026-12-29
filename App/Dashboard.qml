@@ -5,6 +5,10 @@ import com.tomicooler.e46track 1.0
 DashboardForm {
     property Model model
     property bool kmphDisabled
+    property bool brakeVisible: true
+    property bool yawVisible: true
+    property bool latgVisible: true
+    property bool slipAngleVisible: yawVisible
     property int elapsed
 
     latg.smallIndicatorColor: Material.color(Material.Amber, Material.Shade200)
@@ -42,12 +46,16 @@ DashboardForm {
     }
 
     yaw.yaw: -1 * model.yaw
+    yaw.visible: yawVisible
     steeringWheel.angle: -1 * model.steeringAngle
     brake.position: converterBrake.converted
+    brake.visible: brakeVisible
     throttle.position: converterThrottle.converted
     kmphLabel.text: kmphDisabled ? new Date(elapsed).toLocaleString(Qt.locale(), "mm:ss.zzz") : qsTr("%1 km/h").arg(model.speed | 0)
     rpm.rpm: model.rpm
     latg.g: model.latg
-    slipAngle.active: model.speed >= 15.0
+    latg.visible: latgVisible
+    slipAngle.visible: slipAngleVisible
+    slipAngle.active: slipAngleVisible && model.speed >= 15.0
     slipAngle.angle: model.slipAngle
 }

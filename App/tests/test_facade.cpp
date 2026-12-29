@@ -186,9 +186,13 @@ private slots:
     QSignalSpy updatedSpy(facade.model(), &Model::updated);
 
     QVERIFY(!facade.canMode());
+    QVERIFY(facade.hasDscBrakeYawLatg());
+    QSignalSpy dscAvailSpy(&facade, &Facade::hasDscBrakeYawLatgChanged);
     facade.setMode(Facade::PtCanStn);
     QVERIFY(facade.canMode());
+    QVERIFY(!facade.hasDscBrakeYawLatg());
     QCOMPARE(modeSpy.count(), 1);
+    QCOMPARE(dscAvailSpy.count(), 1);
 
     facade.connected();
     QCOMPARE(sendSpy.count(), 1);

@@ -17,6 +17,9 @@ class ReplayModel : public QObject {
   Q_PROPERTY(int index READ index WRITE setIndex NOTIFY indexChanged)
   Q_PROPERTY(int size READ size NOTIFY sizeChanged)
   Q_PROPERTY(bool hasSpeed READ hasSpeed NOTIFY hasSpeedChanged)
+  Q_PROPERTY(bool hasBrake READ hasBrake NOTIFY hasBrakeChanged)
+  Q_PROPERTY(bool hasYaw READ hasYaw NOTIFY hasYawChanged)
+  Q_PROPERTY(bool hasLatg READ hasLatg NOTIFY hasLatgChanged)
 
 public:
   explicit ReplayModel(QObject *parent = nullptr);
@@ -34,6 +37,9 @@ public:
   int index() const;
   int size() const;
   bool hasSpeed() const;
+  bool hasBrake() const;
+  bool hasYaw() const;
+  bool hasLatg() const;
 
 public slots:
   void setIndex(int index);
@@ -44,6 +50,9 @@ signals:
   void sizeChanged(int size);
   void modelChanged();
   void hasSpeedChanged(bool hasSpeed);
+  void hasBrakeChanged(bool hasBrake);
+  void hasYawChanged(bool hasYaw);
+  void hasLatgChanged(bool hasLatg);
 
 private:
   Model m_model;
@@ -53,6 +62,9 @@ private:
   bool m_playing{false};
   QString m_exportDir;
   bool m_hasSpeed{false};
+  bool m_hasBrake{false};
+  bool m_hasYaw{false};
+  bool m_hasLatg{false};
   std::optional<QFile> m_FFmpegConcat;
 };
 

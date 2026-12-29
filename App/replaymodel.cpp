@@ -78,6 +78,9 @@ void ReplayModel::loadUrl(const QUrl &url) {
 
   bool skip_header = true;
   m_hasSpeed = false;
+  m_hasBrake = false;
+  m_hasYaw = false;
+  m_hasLatg = false;
   while (!stream.atEnd()) {
     const QString line = stream.readLine();
     if (skip_header) {
@@ -115,6 +118,9 @@ void ReplayModel::loadUrl(const QUrl &url) {
     data.latg = fields.at(7 + speedShift).toDouble();
 
     m_hasSpeed = m_hasSpeed || data.speed > 0.0;
+    m_hasBrake = m_hasBrake || std::abs(data.brake) > 1e-6;
+    m_hasYaw = m_hasYaw || std::abs(data.yaw) > 1e-6;
+    m_hasLatg = m_hasLatg || std::abs(data.latg) > 1e-6;
 
     if (!m_sequence.isEmpty()) { // interpolate to 60 fps
       const Model::Data start = m_sequence.last();
@@ -167,6 +173,9 @@ void ReplayModel::loadUrl(const QUrl &url) {
 
   m_size = m_sequence.size();
   emit hasSpeedChanged(m_hasSpeed);
+  emit hasBrakeChanged(m_hasBrake);
+  emit hasYawChanged(m_hasYaw);
+  emit hasLatgChanged(m_hasLatg);
   emit sizeChanged(m_size);
   m_model.setData(m_sequence.at(m_index));
   emit modelChanged();
@@ -245,6 +254,12 @@ int ReplayModel::index() const { return m_index; }
 int ReplayModel::size() const { return m_size; }
 
 bool ReplayModel::hasSpeed() const { return m_hasSpeed; }
+
+bool ReplayModel::hasBrake() const { return m_hasBrake; }
+
+bool ReplayModel::hasYaw() const { return m_hasYaw; }
+
+bool ReplayModel::hasLatg() const { return m_hasLatg; }
 
 void ReplayModel::setIndex(int index) {
   if (index > size() - 1)
