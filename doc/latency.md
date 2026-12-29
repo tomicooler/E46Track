@@ -25,27 +25,23 @@ This document summarizes the hard protocol speed limits of the BMW E46 M3 diagno
 
 ---
 
-## 2. Software Bottlenecks to Fix (No Hardware Changes)
+## 2. Software Bottlenecks Fixed (No Hardware Changes)
 
-### 2.1 Hardcoded 40 ms Inter-Request Delay on Serial (`App/Store.qml`)
-- `facade.setDelay(40)` sleeps **40 ms after every response**, wasting **120 ms per 3-query cycle**.
-- K-Line inter-frame silence (`P3min`) typically only needs **~5–15 ms** (and potentially less when switching between two distinct ECUs: DME and DSC).
-- **Action**: Expose `delay` in `Configuration` (persisted via `Settings`) and tune down the default for USB serial.
+### 2.1 Configurable Inter-Request Delay (`App/Store.qml`, `App/Configuration.qml`) — Done
+- Previously `facade.setDelay(40)` slept **40 ms after every response** on serial (**120 ms/cycle** wasted across 3 queries).
+- Serial default is now **10 ms** (WiFi stays **0 ms**), persisted separately in `Settings` (`serialDelay` / `wifiDelay`), and tunable live in **Configuration** (`0–100 ms`).
 
-### 2.2 Missing `TCP_NODELAY` on WiFi (`App/tcpinterface.cpp`)
-- `QTcpSocket` never sets `QAbstractSocket::LowDelayOption` (`TCP_NODELAY`).
-- Small request/response packets (~15–40 bytes) trigger Nagle's algorithm + Delayed ACK stalls (**40–200 ms per round-trip**).
-- **Action**: Call `m_socket.setSocketOption(QAbstractSocket::LowDelayOption, 1)` on connect.
+### 2.2 `TCP_NODELAY` on WiFi (`App/tcpinterface.cpp`) — Done
+- `QTcpSocket` now enables `QAbstractSocket::LowDelayOption` (`TCP_NODELAY`) on connect, eliminating Nagle + Delayed ACK stalls (**40–200 ms per round-trip**) on small ~15–40 byte frames.
 
-### 2.3 5-Second Glitch Stalls & Parser Resync (`App/facade.cpp`, `App/ds2message.h`)
-- `responeTimer` waits **5,000 ms** before retrying a dropped frame.
-- `DS2Parser::parse()` consumes bytes based on the raw length byte without byte-slip resynchronization on bad checksums or framing noise; a single corrupted byte can hang the loop until the 5 s timeout fires.
-- **Action**: Reduce response timeout to ~250–500 ms (configurable) and resynchronize byte-by-byte when checksum validation fails or an implausible frame length is seen.
+### 2.3 Response Timeout & Parser Resync (`App/facade.cpp`, `App/ds2message.h`) — Done
+- Default response timeout lowered from **5,000 ms** to **500 ms** and exposed in **Configuration** (`100–5000 ms`, persisted in `Settings`).
+- `DS2Parser::parse()` now guards against length underflow/overflow and resynchronizes byte-by-byte on checksum mismatch or invalid framing instead of swallowing subsequent valid frames.
 
-### 2.4 Request Scheduling & Payload Efficiency (`App/facade.cpp`)
-- **Interleave ECUs**: Currently DSC requests run back-to-back (`dscOffsets -> dscSteering -> dscBrakeYawLatg`). Interleaving DME (`0x12`) between DSC (`0x29`) requests gives each ECU extra turnaround/recovery margin.
-- **Speed query**: `12 05 0b 13 0f` transfers **94 bytes (~113 ms)** just to extract 1 byte of speed. Prefer GPS speed or investigate a compact MK60 wheel-speed job if car-reported speed is needed.
-- **Sample staleness**: `Model::updated()` currently fires only once per full requester wrap-around. Consider per-response timestamping or decoupled logging cadence so fresher telemetry isn't held back by slower queries.
+### 2.4 Request Scheduling & Payload Efficiency (`App/facade.cpp`) — Done
+- **ECU interleaving**: Requesters are ordered `DSC Steering -> DME Throttle/RPM -> DSC Brake/Yaw/LatG -> DME Speed (off by default) -> DSC Offsets (1/20)` so DME and DSC alternate instead of hitting one ECU back-to-back.
+- **Speed query**: `12 05 0b 13 0f` transfers **94 bytes (~113 ms)** and remains disabled by default (`speedFrequency = 0`) because GPS speed is preferred when available.
+- **Live gauges vs CSV cadence**: QML gauges update immediately on every individual ECU response via `Model::*Changed`, while `Model::updated()` fires once per complete cycle so each CSV row captures a full consistent frame.
 - **USB FTDI latency timer**: Keep setting `/sys/bus/usb-serial/devices/ttyUSB0/latency_timer` to `1` ms on Linux/Raspberry Pi (default 16 ms adds up to 16 ms per RX chunk).
 
 ---

@@ -8,7 +8,7 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
   - `App/CMakeLists.txt` — CMake build definition using `qt_add_executable` (builds a shared library on Android and executable on desktop; `serialinterface.*` is added conditionally under `if(NOT ANDROID)`). Android package metadata (`QT_ANDROID_*`) is configured here.
   - `App/main.cpp` — Registers QML types under `com.tomicooler.e46track 1.0`, configures org/app metadata, loads `qrc:/main.qml`.
   - `App/ds2message.h` — `DS2Message` serializer and `DS2Parser` stream parser (supports 1-byte ECU DS2 frames for DME `0x12` and 3-byte header KWP-over-DS2 frames for DSC `b829f1` / `b8f129`, both with XOR checksum).
-  - `App/facade.{h,cpp}` — Polling state machine (`Facade`), requester list, response timeout timer (5000 ms), and inter-request delay (`m_delay`).
+  - `App/facade.{h,cpp}` — Polling state machine (`Facade`), interleaved DME/DSC requester list, configurable response timeout (default `500` ms), and configurable inter-request delay (`m_delay`).
   - `App/requester.h` — `Requester` frequency scheduling and response length validation.
   - `App/extractors.h` — Byte extractors (`SignedTwoByteExtractor`, `SignedTwoStepByteExtractor`) and `ModelUpdater` subclasses (`Throttle`, `RPM`, `Speed`, `SteeringAngle`, `Brake`, `Yaw`, `LatG`).
   - `App/serialinterface.{h,cpp}` — `QSerialPort` transport (9600 baud, 8E1: 8 data bits, even parity, 1 stop bit). Compiled on non-Android targets only.
@@ -72,7 +72,7 @@ go run main.go
     - `b8 29 f1 02 21 02 41` -> 17-byte response (DSC offsets / keep-alive, default freq `20`)
     - `b8 29 f1 03 22 01 f5 b5` -> 17-byte response (Steering angle, default freq `1`)
     - `b8 29 f1 02 21 06 45` -> 20-byte response (Brake pressure, Yaw rate, Lat G, default freq `1`)
-- **Inter-request delay**: Configured in `App/Store.qml` (`40` ms for `SerialInterface`, `0` ms for `TCPInterface`).
+- **Inter-request delay**: Configured in `App/Store.qml` / `App/Configuration.qml` and persisted via `Settings` (default `10` ms for `SerialInterface`, `0` ms for `TCPInterface`).
 - **E46 OBD2 Pinout**: DME (`0x12`) is on OBD2 **Pin 7** and DSC MK60 (`0x29`) is on **Pin 8**; standard single K+DCAN cables bridge Pins 7 and 8 together.
 - See `doc/latency.md` for full wire-time analysis, optimization backlog, and Bluetooth OBD roadmap.
 
