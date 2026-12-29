@@ -28,6 +28,42 @@ private slots:
     }
   }
 
+  void frequencyGreaterThanOneFiresFirstThenEveryNth() {
+    auto model = std::make_shared<Model>();
+    Requester req(
+        DS2Message(QByteArray::fromHex("b829f1"), QByteArray::fromHex("2102")),
+        {}, model, 3, quint8{12});
+
+    QVERIFY(req.isEnabled());
+    // Call 1: true, Call 2: false, Call 3: false, Call 4: true
+    QVERIFY(req.shouldRequest());
+    QVERIFY(!req.shouldRequest());
+    QVERIFY(!req.shouldRequest());
+    QVERIFY(req.shouldRequest());
+    QVERIFY(!req.shouldRequest());
+
+    // Changing frequency resets so the very next call fires immediately
+    req.setFrequency(4);
+    QVERIFY(req.shouldRequest());
+    QVERIFY(!req.shouldRequest());
+    QVERIFY(!req.shouldRequest());
+    QVERIFY(!req.shouldRequest());
+    QVERIFY(req.shouldRequest());
+  }
+
+  void negativeFrequencyTreatedAsDisabled() {
+    auto model = std::make_shared<Model>();
+    Requester req(
+        DS2Message(QByteArray::fromHex("12"), QByteArray::fromHex("0b13")),
+        {}, model, -5, quint8{91});
+
+    QVERIFY(!req.isEnabled());
+    QVERIFY(!req.shouldRequest());
+    req.setFrequency(-1);
+    QVERIFY(!req.isEnabled());
+    QVERIFY(!req.shouldRequest());
+  }
+
   void validatesExpectedResponseLength() {
     auto model = std::make_shared<Model>();
     Requester req(

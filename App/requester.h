@@ -15,7 +15,7 @@ public:
   explicit Requester(const DS2Message &message, ModelUpdaters &&updaters,
                      const std::shared_ptr<Model> &model, int frequency,
                      quint8 expectedResponseLength)
-      : message(message), updaters(updaters), model(model), counter(frequency),
+      : message(message), updaters(updaters), model(model), counter(0),
         frequency(frequency), expectedResponseLength(expectedResponseLength) {}
 
   void processResponse(const DS2Message &response) {
@@ -27,14 +27,20 @@ public:
   }
 
   bool shouldRequest() {
+    if (frequency <= 0)
+      return false;
+
+    const bool due = (counter % static_cast<quint64>(frequency)) == 0;
     ++counter;
-    return frequency == 0 ? false : counter % frequency == 0;
+    return due;
   }
 
   void setFrequency(int frequency) {
-    this->counter = frequency; // first shouldRequest should return true
+    this->counter = 0; // first shouldRequest should return true
     this->frequency = frequency;
   }
+
+  bool isEnabled() const { return frequency > 0; }
 
   const DS2Message &get_message() { return message; }
 

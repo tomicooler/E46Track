@@ -34,8 +34,15 @@ private slots:
     facade.dataReceived(dmeResp.mid(10));
     QCOMPARE(facade.model()->rpm(), 8167.0);
 
-    // 2. Next request should be DSC steering (speed=0, offsets=20)
+    // 2. First cycle sends DSC offsets (freq=20 fires on cycle 1)
     QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
+    const QByteArray offsetsReq = QByteArray::fromHex("b829f102210241");
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), offsetsReq);
+    facade.dataReceived(
+        QByteArray::fromHex("b8f1290c6102fb62f680fbc007640000b8"));
+
+    // 3. Next request should be DSC steering
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 3, 500);
     const QByteArray steerReq = QByteArray::fromHex("b829f1032201f5b5");
     QCOMPARE(sendSpy.last().at(0).toByteArray(), steerReq);
 
@@ -44,8 +51,8 @@ private slots:
         steerReq + QByteArray::fromHex("b8f1290c6201f5010110dd8180810000b7"));
     QVERIFY(qAbs(facade.model()->steeringAngle() - 184.365) < 0.001);
 
-    // 3. Next request should be DSC brake/yaw/latG
-    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 3, 500);
+    // 4. Next request should be DSC brake/yaw/latG
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 4, 500);
     const QByteArray brakeReq = QByteArray::fromHex("b829f102210645");
     QCOMPARE(sendSpy.last().at(0).toByteArray(), brakeReq);
 
@@ -55,8 +62,13 @@ private slots:
 
     // Cycle wraps around and emits Model::updated()
     QCOMPARE(updatedSpy.count(), 1);
-    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 4, 500);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 5, 500);
     QCOMPARE(sendSpy.last().at(0).toByteArray(), dmeReq);
+
+    // On cycle 2, DSC offsets (freq=20) is skipped -> goes straight to steering
+    facade.dataReceived(dmeResp);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 6, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), steerReq);
   }
 
   void responseTimeoutRetriesCurrentRequest() {
