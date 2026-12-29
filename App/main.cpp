@@ -43,6 +43,8 @@ int main(int argc, char *argv[]) {
   app.setOrganizationName("E46Track");
   app.setOrganizationDomain("com.tomicooler.bmw");
   app.setApplicationName("E46Track");
+  app.setApplicationDisplayName(QStringLiteral("E46Track"));
+  app.setDesktopFileName(QStringLiteral("E46Track"));
 
   QQmlApplicationEngine engine;
   const QUrl url(QStringLiteral("qrc:/main.qml"));
