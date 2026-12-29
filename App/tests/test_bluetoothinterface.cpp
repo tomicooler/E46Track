@@ -42,6 +42,30 @@ private slots:
     QCOMPARE(disconnectedSpy.count(), 0);
     QVERIFY(!bt.isConnected());
   }
+
+  void rememberDeviceSeedsAndDeduplicatesList() {
+    BluetoothInterface bt;
+    QSignalSpy devicesSpy(&bt, &BluetoothInterface::devicesChanged);
+
+    // Invalid address is ignored
+    bt.rememberDevice("Bad", "not-a-mac");
+    QVERIFY(bt.devices().isEmpty());
+    QCOMPARE(devicesSpy.count(), 0);
+
+    // Valid address is added
+    bt.rememberDevice("DeepOBD (00:11:22:33:44:55)", "00:11:22:33:44:55");
+    QCOMPARE(bt.devices().size(), 1);
+    QCOMPARE(devicesSpy.count(), 1);
+    const auto entry = bt.devices().first().toMap();
+    QCOMPARE(entry.value("address").toString(), QString("00:11:22:33:44:55"));
+    QCOMPARE(entry.value("name").toString(),
+             QString("DeepOBD (00:11:22:33:44:55)"));
+
+    // Duplicate address is ignored
+    bt.rememberDevice("Other Name", "00:11:22:33:44:55");
+    QCOMPARE(bt.devices().size(), 1);
+    QCOMPARE(devicesSpy.count(), 1);
+  }
 };
 
 QTEST_MAIN(TestBluetoothInterface)

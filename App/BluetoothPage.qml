@@ -2,12 +2,21 @@ import QtQuick
 import com.tomicooler.e46track 1.0
 
 BluetoothPageForm {
+    id: root
     property BluetoothInterface bluetooth
+
+    function selectedDevice() {
+        if (!bluetooth || deviceList.currentIndex < 0 || deviceList.currentIndex >= bluetooth.devices.length)
+            return null;
+        return bluetooth.devices[deviceList.currentIndex];
+    }
 
     deviceList.model: bluetooth ? bluetooth.devices : []
     deviceList.onActivated: {
-        if (bluetooth && deviceList.currentIndex >= 0 && deviceList.currentIndex < bluetooth.devices.length) {
-            address.text = bluetooth.devices[deviceList.currentIndex].address;
+        var dev = selectedDevice();
+        if (dev) {
+            savedDeviceName = dev.name;
+            savedDeviceAddress = dev.address;
         }
     }
 
@@ -28,7 +37,19 @@ BluetoothPageForm {
         }
     }
 
-    connectButton.enabled: bluetooth && !bluetooth.connecting && (bluetooth.isConnected || address.length > 0)
+    protocolHelp.text: protocol.currentIndex === 1
+        ? qsTr("Deep OBD Bluetooth firmware (<code>CanAdapterElm</code>): " +
+               "<a href=\"https://github.com/uholeschak/ediabaslib/blob/master/docs/Replacement_firmware_for_ELM327.md\">ELM327 Replacement Firmware</a> · " +
+               "<a href=\"https://github.com/uholeschak/ediabaslib/blob/master/docs/AdapterTypes.md\">Adapter Types</a>")
+        : qsTr("Raw K-Line (transparent 9600 8E1 Bluetooth-to-UART bridge, e.g. HC-05 / ESP32 + L9637D): " +
+               "<a href=\"https://github.com/tomicooler/E46Track/blob/master/doc/raw-kline-bridge.md\">Raw K-Line Bridge Guide</a> · " +
+               "<a href=\"https://github.com/tomicooler/E46Track/blob/master/doc/adapters.md\">Supported Adapters</a>")
+
+    protocolHelp.onLinkActivated: function(link) {
+        Qt.openUrlExternally(link);
+    }
+
+    connectButton.enabled: bluetooth && !bluetooth.connecting && (bluetooth.isConnected || selectedDevice() !== null)
     connectButton.text: bluetooth && bluetooth.isConnected ? qsTr("Disconnect") : qsTr("Connect")
     connectButton.onClicked: {
         if (!bluetooth)
@@ -36,14 +57,23 @@ BluetoothPageForm {
         if (bluetooth.isConnected) {
             bluetooth.disconnectFromDevice();
         } else {
+            var dev = selectedDevice();
+            if (!dev)
+                return;
+            savedDeviceName = dev.name;
+            savedDeviceAddress = dev.address;
             bluetooth.setProtocol(protocol.currentIndex);
-            bluetooth.connectToDevice(address.text);
+            bluetooth.connectToDevice(dev.address);
         }
     }
 
     Component.onCompleted: {
         if (bluetooth) {
             bluetooth.setProtocol(protocol.currentIndex);
+            if (savedDeviceAddress.length > 0) {
+                bluetooth.rememberDevice(savedDeviceName, savedDeviceAddress);
+                deviceList.currentIndex = 0;
+            }
         }
     }
 }

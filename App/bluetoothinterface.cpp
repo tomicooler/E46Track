@@ -87,6 +87,29 @@ void BluetoothInterface::stopDiscovery() {
   }
 }
 
+void BluetoothInterface::rememberDevice(const QString &name,
+                                        const QString &address) {
+  const QString trimmedAddr = address.trimmed();
+  const QBluetoothAddress btAddr(trimmedAddr);
+  if (btAddr.isNull())
+    return;
+
+  const QString normalizedAddr = btAddr.toString();
+  for (const QVariant &entry : m_devices) {
+    if (entry.toMap().value(QStringLiteral("address")).toString() ==
+        normalizedAddr)
+      return;
+  }
+
+  const QString displayName =
+      name.trimmed().isEmpty() ? normalizedAddr : name.trimmed();
+  QVariantMap item;
+  item.insert(QStringLiteral("name"), displayName);
+  item.insert(QStringLiteral("address"), normalizedAddr);
+  m_devices.prepend(item);
+  emit devicesChanged();
+}
+
 void BluetoothInterface::connectToDevice(const QString &address) {
   const QString trimmed = address.trimmed();
   const QBluetoothAddress btAddr(trimmed);

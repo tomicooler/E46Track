@@ -25,6 +25,7 @@ public:
 
   Q_INVOKABLE void startDiscovery();
   Q_INVOKABLE void stopDiscovery();
+  Q_INVOKABLE void rememberDevice(const QString &name, const QString &address);
   Q_INVOKABLE void connectToDevice(const QString &address);
   Q_INVOKABLE void disconnectFromDevice();
 
