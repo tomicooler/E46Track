@@ -42,6 +42,11 @@ add_library(e46track_core STATIC
   stncanprotocol.cpp
   stncanprotocol.h
   slipangle.h
+  arcpedalitem.cpp
+  arcpedalitem.h
+  telemetrychartitem.cpp
+  telemetrychartitem.h
+  telemetryhistory.h
   tcpinterface.cpp
   tcpinterface.h
   ds2message.h
