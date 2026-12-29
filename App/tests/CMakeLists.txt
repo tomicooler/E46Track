@@ -7,6 +7,7 @@ endfunction()
 
 e46track_add_test(test_adapterframer test_adapterframer.cpp)
 e46track_add_test(test_bluetoothinterface test_bluetoothinterface.cpp)
+e46track_add_test(test_e46candecoder test_e46candecoder.cpp)
 e46track_add_test(test_ds2message test_ds2message.cpp)
 e46track_add_test(test_extractors test_extractors.cpp)
 e46track_add_test(test_requester test_requester.cpp)

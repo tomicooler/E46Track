@@ -31,6 +31,8 @@ add_library(e46track_core STATIC
   adapterframer.h
   bluetoothinterface.cpp
   bluetoothinterface.h
+  canframe.h
+  e46candecoder.h
   slipangle.h
   tcpinterface.cpp
   tcpinterface.h
