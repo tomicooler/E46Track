@@ -11,7 +11,7 @@ E46Track communicates with the BMW E46 M3 (**MSS54 DME** + **MK60 DSC**) via **B
 | **Deep OBD Bluetooth K+DCAN** *(Ulrich Holeschak `CanAdapterElm` firmware)* | Bluetooth (Classic SPP) | `Deep OBD (CanAdapterElm)` | Switchable (bridge for DME + DSC) | Android, Linux | **Recommended wireless option** — no need to disable mobile data; low jitter |
 | **WiFi K+DCAN Wireless Interface** *(e.g. eBay `catastefy`, `192.168.0.10:35000`)* | WiFi (TCP) | `Deep OBD / WiFi K+DCAN` | Permanently bridged | Android, Linux, RPi | Uses the exact same `CanAdapterElm` K-Line binary framing over TCP; disable mobile data on Android |
 | **USB K+DCAN Cable** *(FTDI FT232RL/RQ)* | USB Serial (`9600 8E1`) | Raw K-Line (built-in) | Switchable (bridge for DME + DSC) | Linux, RPi | Set FTDI `latency_timer` to `1` ms (see `raspberry/latency_fixer.sh`) |
-| **Transparent BT/WiFi-to-UART K-Line Bridge** *(HC-05/ESP32 + L9637D, `ser2net`)* | Bluetooth or WiFi | `Raw K-Line` | Depends on wiring | Android, Linux | Pass-through raw DS2 bytes (adapter UART must be set to `9600 8E1`) |
+| **Transparent BT/WiFi-to-UART K-Line Bridge** *(HC-05/ESP32 + L9637D, `ser2net`/`socat`)* | Bluetooth or WiFi | `Raw K-Line` | Depends on wiring | Android, Linux | Pass-through raw DS2 bytes (see [doc/raw-kline-bridge.md](raw-kline-bridge.md)) |
 | **Stock ELM327 Bluetooth/WiFi** | — | **Not supported** | — | — | Standard ELM327 firmware does not speak raw BMW DS2 (`9600 8E1`); must be PIC18F25K80 hardware reflashed with Ulrich Holeschak's `CanAdapterElm` firmware |
 
 ---

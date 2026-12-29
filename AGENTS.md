@@ -29,7 +29,7 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
   - `webapp/main.go` — Go launcher web server on `:5000` serving `static/` and `~/Downloads` at `/downloads/`.
   - `e46track.service`, `e46launcher.service`, `bbpi.service`, `bbpi.socket` — systemd units (note: `qt5-webglplugin` was removed in Qt 6; update Raspberry Pi display strategy if reviving Pi deployment on Qt 6).
   - `42-latency-ttyUSB0.rules`, `latency_fixer.sh` — udev rule setting FTDI USB serial `latency_timer` to `1` ms.
-- `doc/` — Reverse-engineering notes, calibration charts, screenshots, `doc/adapters.md` (supported OBD adapters, `CanAdapterElm` protocol, and E46 OBD2/PT-CAN modifications), `doc/latency.md` (DS2 protocol speed limits, software optimizations, and roadmap), and `doc/setup-dev-env.md` (from-zero dev setup and signed Google Play `.aab` release workflow).
+- `doc/` — Reverse-engineering notes, calibration charts, screenshots, `doc/adapters.md` (supported OBD adapters, `CanAdapterElm` protocol, and E46 OBD2/PT-CAN modifications), `doc/raw-kline-bridge.md` (`ser2net` / `socat` USB-to-WiFi & DIY UART bridge how-to), `doc/latency.md` (DS2 protocol speed limits, software optimizations, and roadmap), and `doc/setup-dev-env.md` (from-zero dev setup and signed Google Play `.aab` release workflow).
 - `docker/` — Reproducible Android build container (`docker/android.Dockerfile` + `docker/build-android.sh`) bundling JDK 17, Android SDK 36, NDK r28+, and matching Qt 6 host + Android ABIs.
 
 ## Build & Run
