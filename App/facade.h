@@ -8,12 +8,15 @@
 #include "ds2message.h"
 #include "location.h"
 #include "requester.h"
+#include "stncanprotocol.h"
 
 class Facade : public QObject {
   Q_OBJECT
 
   Q_PROPERTY(Model *model READ model CONSTANT)
   Q_PROPERTY(DataLogger *logger READ logger CONSTANT)
+  Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)
+  Q_PROPERTY(bool canMode READ canMode NOTIFY modeChanged)
   Q_PROPERTY(int delay READ delay WRITE setDelay NOTIFY delayChanged)
   Q_PROPERTY(int responseTimeoutMs READ responseTimeoutMs WRITE
                  setResponseTimeoutMs NOTIFY responseTimeoutMsChanged)
@@ -35,10 +38,18 @@ class Facade : public QObject {
           setDscBrakeYawLatgFrequency NOTIFY dscBrakeYawLatgFrequencyChanged)
 
 public:
+  enum Mode {
+    KlineDs2 = 0,
+    PtCanStn = 1,
+  };
+  Q_ENUM(Mode)
+
   explicit Facade(QObject *parent = nullptr);
 
   Model *model();
   DataLogger *logger();
+  int mode() const;
+  bool canMode() const;
   int delay() const;
   int responseTimeoutMs() const;
   int latency() const;
@@ -52,6 +63,8 @@ public:
 
 signals:
   void sendData(const QByteArray &data);
+  void modeChanged(int mode);
+  void canError(const QString &message);
   void delayChanged(int delay);
   void responseTimeoutMsChanged(int responseTimeoutMs);
   void latencyChanged(int latency);
@@ -67,6 +80,7 @@ public slots:
   void dataReceived(const QByteArray &data);
   void connected();
   void disconnected();
+  void setMode(int mode);
   void setDelay(int delay);
   void setResponseTimeoutMs(int responseTimeoutMs);
   void setLatency(int latency);
@@ -79,6 +93,10 @@ public slots:
 
   void responseTimeout();
 
+private slots:
+  void handleCanFrame(const CanFrame &frame);
+  void emitCanSnapshot();
+
 private:
   bool hasEnabledRequester() const;
   void chooseNextRequester();
@@ -86,9 +104,14 @@ private:
 
 private:
   std::shared_ptr<Model> m_model;
+  Mode m_mode{KlineDs2};
   size_t index{};
   QByteArray buffer;
   DS2Parser parser;
+  StnCanProtocol m_stnCan;
+  QTimer m_canLogTimer;
+  bool m_canDirty{false};
+  qint64 m_lastCanFrameMs{0};
   DataLogger m_logger;
   int m_delay{};
   int m_responseTimeoutMs{500};

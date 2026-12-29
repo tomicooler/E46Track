@@ -28,11 +28,12 @@ public:
   enum Protocol {
     RawKline = 0,
     DeepObdKline = 1,
+    StnPtCan = 2,
   };
   Q_ENUM(Protocol)
 
   static QByteArray frame(Protocol protocol, const QByteArray &payload) {
-    if (protocol == RawKline) {
+    if (protocol == RawKline || protocol == StnPtCan) {
       return payload;
     }
 
@@ -53,7 +54,13 @@ public:
   }
 
   static Protocol fromInt(int value) {
-    return value == static_cast<int>(RawKline) ? RawKline : DeepObdKline;
+    if (value == static_cast<int>(RawKline)) {
+      return RawKline;
+    }
+    if (value == static_cast<int>(StnPtCan)) {
+      return StnPtCan;
+    }
+    return DeepObdKline;
   }
 };
 

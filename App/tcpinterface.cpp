@@ -26,6 +26,10 @@ void TCPInterface::connectToHost(const QString &host, int port) {
 
 void TCPInterface::disconnectFromHost() {
   if (m_socket.state() != QAbstractSocket::UnconnectedState) {
+    if (m_protocol == AdapterFramer::StnPtCan && m_socket.isOpen()) {
+      m_socket.write("\r");
+      m_socket.flush();
+    }
     m_socket.disconnectFromHost();
   }
 }

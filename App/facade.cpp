@@ -6,7 +6,11 @@
 
 #include <algorithm>
 
+#include "e46candecoder.h"
+
 namespace {
+
+constexpr int kCanSnapshotIntervalMs = 20; // 50 Hz CSV pacing for PT-CAN mode
 
 enum RequesterIndex : size_t {
   DscSteeringAngle = 0,
@@ -64,11 +68,22 @@ Facade::Facade(QObject *parent)
   logger()->setHasLocation(location.hasLocation());
   responseTimer.setInterval(std::chrono::milliseconds{m_responseTimeoutMs});
   connect(&responseTimer, &QTimer::timeout, this, &Facade::responseTimeout);
+
+  m_canLogTimer.setInterval(std::chrono::milliseconds{kCanSnapshotIntervalMs});
+  connect(&m_canLogTimer, &QTimer::timeout, this, &Facade::emitCanSnapshot);
+  connect(&m_stnCan, &StnCanProtocol::sendRaw, this, &Facade::sendData);
+  connect(&m_stnCan, &StnCanProtocol::frameReceived, this,
+          &Facade::handleCanFrame);
+  connect(&m_stnCan, &StnCanProtocol::errorOccurred, this, &Facade::canError);
 }
 
 Model *Facade::model() { return m_model.get(); }
 
 DataLogger *Facade::logger() { return &m_logger; }
+
+int Facade::mode() const { return static_cast<int>(m_mode); }
+
+bool Facade::canMode() const { return m_mode == PtCanStn; }
 
 int Facade::delay() const { return m_delay; }
 
@@ -95,7 +110,15 @@ int Facade::dscBrakeYawLatgFrequency() const {
 bool Facade::hasLocation() const { return m_hasLocation; }
 
 void Facade::dataReceived(const QByteArray &data) {
-  if (index >= requesters.size() || !m_connected)
+  if (!m_connected)
+    return;
+
+  if (m_mode == PtCanStn) {
+    m_stnCan.processData(data);
+    return;
+  }
+
+  if (index >= requesters.size())
     return;
 
   buffer += data;
@@ -126,7 +149,7 @@ void Facade::dataReceived(const QByteArray &data) {
 }
 
 void Facade::sendRequest() {
-  if (index >= requesters.size())
+  if (m_mode == PtCanStn || index >= requesters.size())
     return;
 
   responseTimer.start();
@@ -137,6 +160,17 @@ void Facade::sendRequest() {
 void Facade::connected() {
   m_connected = true;
   last_response = QDateTime::currentMSecsSinceEpoch();
+  if (m_mode == PtCanStn) {
+    responseTimer.stop();
+    buffer.clear();
+    m_canDirty = false;
+    m_lastCanFrameMs = last_response;
+    m_canLogTimer.start();
+    m_stnCan.start();
+    return;
+  }
+
+  m_canLogTimer.stop();
   index = -1;
   chooseNextRequester();
   QTimer::singleShot(100, this, &Facade::sendRequest);
@@ -145,7 +179,21 @@ void Facade::connected() {
 void Facade::disconnected() {
   m_connected = false;
   responseTimer.stop();
+  m_canLogTimer.stop();
+  m_canDirty = false;
+  if (m_mode == PtCanStn) {
+    m_stnCan.stop();
+  }
   buffer.clear();
+}
+
+void Facade::setMode(int mode) {
+  const Mode next = mode == static_cast<int>(PtCanStn) ? PtCanStn : KlineDs2;
+  if (m_mode == next)
+    return;
+
+  m_mode = next;
+  emit modeChanged(static_cast<int>(m_mode));
 }
 
 void Facade::setDelay(int delay) {
@@ -226,9 +274,33 @@ void Facade::setDscBrakeYawLatgFrequency(int dscBrakeYawLatgFrequency) {
 }
 
 void Facade::responseTimeout() {
+  if (m_mode == PtCanStn)
+    return;
+
   qDebug() << "response timeout, clearing buffer, retrying new request";
   buffer.clear();
   sendRequest();
+}
+
+void Facade::handleCanFrame(const CanFrame &frame) {
+  if (!m_connected || m_mode != PtCanStn)
+    return;
+
+  if (E46CanDecoder::decode(frame, *m_model)) {
+    m_canDirty = true;
+    if (frame.id == E46CanDecoder::kIdDme1Rpm) {
+      const qint64 now = QDateTime::currentMSecsSinceEpoch();
+      setLatency(static_cast<int>(now - m_lastCanFrameMs));
+      m_lastCanFrameMs = now;
+    }
+  }
+}
+
+void Facade::emitCanSnapshot() {
+  if (m_connected && m_mode == PtCanStn && m_canDirty) {
+    m_canDirty = false;
+    emit m_model->updated();
+  }
 }
 
 bool Facade::hasEnabledRequester() const {
@@ -256,7 +328,8 @@ void Facade::chooseNextRequester() {
 }
 
 void Facade::resumeIfIdle() {
-  if (m_connected && index >= requesters.size() && hasEnabledRequester()) {
+  if (m_connected && m_mode == KlineDs2 && index >= requesters.size() &&
+      hasEnabledRequester()) {
     index = static_cast<size_t>(-1);
     chooseNextRequester();
     QTimer::singleShot(delay(), this, &Facade::sendRequest);

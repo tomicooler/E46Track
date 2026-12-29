@@ -40,7 +40,7 @@ Page {
                 ComboBox {
                     id: protocol
                     Layout.fillWidth: true
-                    model: [qsTr("Raw K-Line"), qsTr("Deep OBD / WiFi K+DCAN")]
+                    model: [qsTr("Raw K-Line"), qsTr("Deep OBD / WiFi K+DCAN"), qsTr("PT-CAN (OBDLink / STN)")]
                     currentIndex: 1
                 }
                 Label {

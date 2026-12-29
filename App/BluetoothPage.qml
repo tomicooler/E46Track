@@ -37,7 +37,11 @@ BluetoothPageForm {
         }
     }
 
-    protocolHelp.text: protocol.currentIndex === 1
+    protocolHelp.text: protocol.currentIndex === 2
+        ? qsTr("500 kbps E46 PT-CAN via OBDLink LX / MX+ / STN11xx (requires PT-CAN wired to OBD2 Pins 6 &amp; 14; reads RPM, throttle, front wheel speed &amp; steering at 50–100 Hz): " +
+               "<a href=\"https://github.com/tomicooler/E46Track/blob/master/doc/pt-can.md\">PT-CAN Guide</a> · " +
+               "<a href=\"https://github.com/tomicooler/E46Track/blob/master/doc/adapters.md\">Supported Adapters</a>")
+        : protocol.currentIndex === 1
         ? qsTr("Deep OBD Bluetooth firmware (<code>CanAdapterElm</code>): " +
                "<a href=\"https://github.com/uholeschak/ediabaslib/blob/master/docs/Replacement_firmware_for_ELM327.md\">ELM327 Replacement Firmware</a> · " +
                "<a href=\"https://github.com/uholeschak/ediabaslib/blob/master/docs/AdapterTypes.md\">Adapter Types</a>")

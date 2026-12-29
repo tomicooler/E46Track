@@ -10,7 +10,10 @@ WiFiInterfaceForm {
         }
     }
 
-    protocolHelp.text: protocol.currentIndex === 1
+    protocolHelp.text: protocol.currentIndex === 2
+        ? qsTr("500 kbps E46 PT-CAN via WiFi STN/OBDLink adapter (or local <code>TestServer --can</code> on 127.0.0.1:35000): " +
+               "<a href=\"https://github.com/tomicooler/E46Track/blob/master/doc/pt-can.md\">PT-CAN Guide</a>")
+        : protocol.currentIndex === 1
         ? qsTr("Deep OBD WiFi / port 35000 WiFi K+DCAN firmware (<code>CanAdapterElm</code>): " +
                "<a href=\"https://github.com/uholeschak/ediabaslib/blob/master/docs/Replacement_firmware_for_ELM327.md\">ELM327 Replacement Firmware</a> · " +
                "<a href=\"https://github.com/uholeschak/ediabaslib/blob/master/docs/AdapterTypes.md\">Adapter Types</a>")

@@ -59,6 +59,10 @@ Item {
                 storeRoot.serialDelay = facadeObject.delay;
             }
         }
+
+        onCanError: function(message) {
+            infoDialog.displayDialog(qsTr("PT-CAN interface"), message);
+        }
     }
 
     Settings {
@@ -79,6 +83,7 @@ Item {
 
         onConnected: {
             activeTransport = "serial";
+            facadeObject.setMode(0);
             facadeObject.setDelay(storeRoot.serialDelay);
             facadeObject.connected();
         }
@@ -105,6 +110,7 @@ Item {
 
         onConnected: {
             activeTransport = "wifi";
+            facadeObject.setMode(wifi.protocol === 2 ? 1 : 0);
             facadeObject.setDelay(storeRoot.wifiDelay);
             facadeObject.connected();
         }
@@ -131,6 +137,7 @@ Item {
 
         onConnected: {
             activeTransport = "bluetooth";
+            facadeObject.setMode(bluetooth.protocol === 2 ? 1 : 0);
             facadeObject.setDelay(storeRoot.bluetoothDelay);
             facadeObject.connected();
         }

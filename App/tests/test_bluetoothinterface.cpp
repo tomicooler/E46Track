@@ -22,6 +22,10 @@ private slots:
     // Same value -> no duplicate signal
     bt.setProtocol(AdapterFramer::RawKline);
     QCOMPARE(protoSpy.count(), 1);
+
+    bt.setProtocol(AdapterFramer::StnPtCan);
+    QCOMPARE(bt.protocol(), static_cast<int>(AdapterFramer::StnPtCan));
+    QCOMPARE(protoSpy.count(), 2);
   }
 
   void invalidAddressReportsErrorDialog() {

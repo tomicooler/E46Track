@@ -45,7 +45,7 @@ Page {
                 ComboBox {
                     id: protocol
                     Layout.fillWidth: true
-                    model: [qsTr("Raw K-Line"), qsTr("Deep OBD (CanAdapterElm)")]
+                    model: [qsTr("Raw K-Line"), qsTr("Deep OBD (CanAdapterElm)"), qsTr("PT-CAN (OBDLink / STN)")]
                     currentIndex: 1
                 }
 

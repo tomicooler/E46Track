@@ -133,6 +133,9 @@ void BluetoothInterface::connectToDevice(const QString &address) {
 
 void BluetoothInterface::disconnectFromDevice() {
   if (m_socket.state() != QBluetoothSocket::SocketState::UnconnectedState) {
+    if (m_protocol == AdapterFramer::StnPtCan && m_socket.isOpen()) {
+      m_socket.write("\r");
+    }
     m_socket.disconnectFromService();
   }
 }

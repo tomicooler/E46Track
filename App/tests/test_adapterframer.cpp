@@ -9,6 +9,8 @@ private slots:
   void rawKlinePassesPayloadThroughUnchanged() {
     const QByteArray payload = QByteArray::fromHex("12050b031f");
     QCOMPARE(AdapterFramer::frame(AdapterFramer::RawKline, payload), payload);
+    const QByteArray atCmd = QByteArrayLiteral("ATSP6\r");
+    QCOMPARE(AdapterFramer::frame(AdapterFramer::StnPtCan, atCmd), atCmd);
   }
 
   void deepObdKlineMatchesCanAdapterElmWireFormat() {
@@ -48,6 +50,7 @@ private slots:
   void fromIntDefaultsUnknownToDeepObdKline() {
     QCOMPARE(AdapterFramer::fromInt(0), AdapterFramer::RawKline);
     QCOMPARE(AdapterFramer::fromInt(1), AdapterFramer::DeepObdKline);
+    QCOMPARE(AdapterFramer::fromInt(2), AdapterFramer::StnPtCan);
     QCOMPARE(AdapterFramer::fromInt(99), AdapterFramer::DeepObdKline);
   }
 };
