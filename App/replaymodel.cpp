@@ -33,7 +33,10 @@ double interpolateBearing(double fromDeg, double toDeg, double t) {
 
 } // namespace
 
-ReplayModel::ReplayModel(QObject *parent) : QObject(parent) {}
+ReplayModel::ReplayModel(QObject *parent) : QObject(parent) {
+  connect(&m_history, &TelemetryHistory::windowSecondsChanged, this,
+          &ReplayModel::chartWindowSecondsChanged);
+}
 
 QUrl ReplayModel::directory() {
   QStringList locations =
@@ -57,6 +60,7 @@ void ReplayModel::loadUrl(const QUrl &url) {
   emit sizeChanged(m_size);
   m_exportDir.clear();
   m_sequence.clear();
+  m_history.clear();
 
   const QString filePath = url.scheme() == QStringLiteral("content")
                                ? url.toString()
@@ -178,6 +182,7 @@ void ReplayModel::loadUrl(const QUrl &url) {
   emit hasLatgChanged(m_hasLatg);
   emit sizeChanged(m_size);
   m_model.setData(m_sequence.at(m_index));
+  m_history.setWindowFromSequence(m_sequence, m_index);
   emit modelChanged();
 }
 
@@ -249,6 +254,12 @@ void ReplayModel::currentFrameExported(const QString &frameFilename) {
 
 Model *ReplayModel::model() { return &m_model; }
 
+TelemetryHistory *ReplayModel::history() { return &m_history; }
+
+int ReplayModel::chartWindowSeconds() const {
+  return m_history.windowSeconds();
+}
+
 int ReplayModel::index() const { return m_index; }
 
 int ReplayModel::size() const { return m_size; }
@@ -274,7 +285,15 @@ void ReplayModel::setIndex(int index) {
   m_index = index;
 
   m_model.setData(m_sequence.at(m_index));
+  m_history.setWindowFromSequence(m_sequence, m_index);
 
   emit indexChanged(m_index);
   emit modelChanged();
+}
+
+void ReplayModel::setChartWindowSeconds(int seconds) {
+  m_history.setWindowSeconds(seconds);
+  if (!m_sequence.isEmpty()) {
+    m_history.setWindowFromSequence(m_sequence, m_index);
+  }
 }

@@ -5,9 +5,28 @@ import com.tomicooler.e46track 1.0
 ReplayForm {
     property int frameIndex: 0
     property double steeringRatio: 15.4
+    property bool isAndroid: false
+    property bool showTelemetryChart: true
+    property bool horizontalChartLayout: false
+    property int chartWindowSeconds: 10
+    readonly property bool useHorizontalLayout: isAndroid ? (width > height) : horizontalToggle.checked
 
     onSteeringRatioChanged: {
         replaymodel.model.setSteeringRatio(steeringRatio);
+    }
+
+    onChartWindowSecondsChanged: {
+        replaymodel.setChartWindowSeconds(chartWindowSeconds);
+    }
+
+    Component.onCompleted: {
+        chartToggle.checked = showTelemetryChart;
+        horizontalToggle.checked = horizontalChartLayout;
+    }
+
+    horizontalToggle.visible: !isAndroid
+    horizontalToggle.onToggled: {
+        horizontalChartLayout = horizontalToggle.checked;
     }
 
     InfoDialog {
@@ -36,6 +55,7 @@ ReplayForm {
 
         Component.onCompleted: {
             replaymodel.model.setSteeringRatio(steeringRatio);
+            replaymodel.setChartWindowSeconds(chartWindowSeconds);
         }
 
         onModelChanged: {
@@ -86,11 +106,17 @@ ReplayForm {
     }
 
     dashboard.kmphDisabled: !replaymodel.hasSpeed
-    dashboard.kmphLabel.visible: !dashboard.kmphDisabled || !exportButton.checked
+    dashboard.hideSpeedWhenDisabled: exportButton.checked
     dashboard.brakeVisible: replaymodel.hasBrake
     dashboard.yawVisible: replaymodel.hasYaw
     dashboard.latgVisible: replaymodel.hasLatg
     dashboard.slipAngleVisible: replaymodel.hasYaw
+    dashboard.chartVisible: chartToggle.checked
+    dashboard.horizontalLayout: useHorizontalLayout
+    dashboard.history: replaymodel.history
     dashboard.model: replaymodel.model
-    dashboard.width: Number(dashWidth.text)
+    dashboard.width: Math.max(200, Number(dashWidth.text) || 400)
+    dashboard.height: !chartToggle.checked
+        ? dashboard.width
+        : (useHorizontalLayout ? Math.round(dashboard.width * 0.50) : Math.round(dashboard.width * 1.18))
 }

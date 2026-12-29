@@ -12,12 +12,15 @@ Item {
     property alias model: facadeObject.model
     property alias serial: serial
     property bool serialAvailable: false
+    property bool isAndroid: true
     property alias logger: facadeObject.logger
     property alias latencyMs: facadeObject.latency
     property alias facade: facadeObject
     property int wifiDelay: 0
     property int bluetoothDelay: 0
     property double steeringRatio: 15.4
+    property bool showTelemetryChart: true
+    property bool horizontalChartLayout: false
 
     Component.onCompleted: {
         facadeObject.setDelay(bluetoothDelay);
@@ -76,6 +79,9 @@ Item {
         property alias steeringRatio: storeRoot.steeringRatio
         property alias usePhoneImu: facadeObject.usePhoneImu
         property alias imuMountOrientation: facadeObject.imuMountOrientation
+        property alias showTelemetryChart: storeRoot.showTelemetryChart
+        property alias horizontalChartLayout: storeRoot.horizontalChartLayout
+        property alias chartWindowSeconds: facadeObject.chartWindowSeconds
     }
 
     TCPInterface {

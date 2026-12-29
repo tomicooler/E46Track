@@ -10,12 +10,16 @@
 #include "location.h"
 #include "requester.h"
 #include "stncanprotocol.h"
+#include "telemetryhistory.h"
 
 class Facade : public QObject {
   Q_OBJECT
 
   Q_PROPERTY(Model *model READ model CONSTANT)
   Q_PROPERTY(DataLogger *logger READ logger CONSTANT)
+  Q_PROPERTY(TelemetryHistory *history READ history CONSTANT)
+  Q_PROPERTY(int chartWindowSeconds READ chartWindowSeconds WRITE
+                 setChartWindowSeconds NOTIFY chartWindowSecondsChanged)
   Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)
   Q_PROPERTY(bool canMode READ canMode NOTIFY modeChanged)
   Q_PROPERTY(bool hasDscBrakeYawLatg READ hasDscBrakeYawLatg NOTIFY
@@ -62,6 +66,8 @@ public:
 
   Model *model();
   DataLogger *logger();
+  TelemetryHistory *history();
+  int chartWindowSeconds() const;
   int mode() const;
   bool canMode() const;
   bool hasDscBrakeYawLatg() const;
@@ -88,6 +94,7 @@ public:
 
 signals:
   void sendData(const QByteArray &data);
+  void chartWindowSecondsChanged(int seconds);
   void modeChanged(int mode);
   void hasDscBrakeYawLatgChanged(bool available);
   void telemetryAvailabilityChanged();
@@ -111,6 +118,7 @@ public slots:
   void dataReceived(const QByteArray &data);
   void connected();
   void disconnected();
+  void setChartWindowSeconds(int seconds);
   void setMode(int mode);
   void setUsePhoneImu(bool enabled);
   void setImuMountOrientation(int orientation);
@@ -149,6 +157,7 @@ private:
   bool m_canDirty{false};
   qint64 m_lastCanFrameMs{0};
   DataLogger m_logger;
+  TelemetryHistory m_history;
   int m_delay{};
   int m_responseTimeoutMs{500};
   int m_latency{};

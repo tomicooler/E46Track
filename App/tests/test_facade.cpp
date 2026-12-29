@@ -246,6 +246,9 @@ private slots:
     QTRY_COMPARE_WITH_TIMEOUT(updatedSpy.count(), 1, 200);
     QTest::qWait(50);
     QCOMPARE(updatedSpy.count(), 1);
+    QCOMPARE(facade.history()->samples().size(), 1);
+    QVERIFY(qAbs(facade.history()->samples().last().speedKmh - 102.0) < 1e-6);
+    QVERIFY(qAbs(facade.history()->samples().last().throttlePct - 100.0) < 1e-6);
 
     facade.disconnected();
     QCOMPARE(sendSpy.last().at(0).toByteArray(), QByteArrayLiteral("\r"));

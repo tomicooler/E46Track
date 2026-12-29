@@ -2,47 +2,43 @@ import QtQuick
 import QtQuick.Controls
 
 Rectangle {
-    property double minusMultiplier: 1.0
-    property double plusMultiplier: 0.0
-    property color indicatorColor: "green"
-    property alias label: label
+    id: slipRoot
+    property alias oversteerLabel: oversteerLabel
+    property alias valueLabel: valueLabel
+    property alias understeerLabel: understeerLabel
 
     width: 200
-    height: 10
-    border.width: 1
-    border.color: "black"
-    color: "white"
+    height: 16
+    radius: height / 2
+    color: Qt.rgba(0.86, 0.88, 0.90, 0.78)
 
-    Rectangle {
-        width: parent.width / 2 - parent.border.width
-        height: parent.height - 2 * parent.border.width
-        color: indicatorColor
-        x: parent.border.width
-        y: parent.border.width
-    }
-
-    Rectangle {
-        id: minus
-        width: ((parent.width / 2) - parent.border.width) * minusMultiplier
-        height: parent.height - 2 * parent.border.width
-        color: parent.color
-        x: parent.border.width
-        y: parent.border.width
-    }
-
-    Rectangle {
-        id: plus
-        width: ((parent.width / 2) - parent.border.width) * plusMultiplier
-        height: parent.height - 2 * parent.border.width
-        color: indicatorColor
-        x: parent.border.width + ((parent.width / 2) - parent.border.width)
-        y: parent.border.width
+    Label {
+        id: oversteerLabel
+        anchors.left: parent.left
+        anchors.leftMargin: slipRoot.height * 0.45
+        anchors.verticalCenter: parent.verticalCenter
+        text: qsTr("OVERSTEER")
+        font.bold: true
+        font.pointSize: (slipRoot.height * 0.45) > 5 ? (slipRoot.height * 0.45) : 5
+        visible: false
     }
 
     Label {
-        id: label
+        id: valueLabel
         anchors.centerIn: parent
+        text: qsTr("--")
         font.bold: true
-        font.pointSize: (parent.height / 2) > 4 ? (parent.height / 2) : 4
+        font.pointSize: (slipRoot.height * 0.52) > 5 ? (slipRoot.height * 0.52) : 5
+    }
+
+    Label {
+        id: understeerLabel
+        anchors.right: parent.right
+        anchors.rightMargin: slipRoot.height * 0.45
+        anchors.verticalCenter: parent.verticalCenter
+        text: qsTr("UNDERSTEER")
+        font.bold: true
+        font.pointSize: (slipRoot.height * 0.45) > 5 ? (slipRoot.height * 0.45) : 5
+        visible: false
     }
 }

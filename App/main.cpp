@@ -8,10 +8,13 @@
 #include "bluetoothinterface.h"
 #include "tcpinterface.h"
 
+#include "arcpedalitem.h"
 #include "converter.h"
 #include "facade.h"
 #include "model.h"
 #include "replaymodel.h"
+#include "telemetrychartitem.h"
+#include "telemetryhistory.h"
 
 int main(int argc, char *argv[]) {
   QGuiApplication app(argc, argv);
@@ -31,6 +34,11 @@ int main(int argc, char *argv[]) {
   qmlRegisterType<Converter>("com.tomicooler.e46track", 1, 0, "Converter");
   qmlRegisterType<DataLogger>("com.tomicooler.e46track", 1, 0, "DataLogger");
   qmlRegisterType<ReplayModel>("com.tomicooler.e46track", 1, 0, "ReplayModel");
+  qmlRegisterType<TelemetryHistory>("com.tomicooler.e46track", 1, 0,
+                                    "TelemetryHistory");
+  qmlRegisterType<TelemetryChartItem>("com.tomicooler.e46track", 1, 0,
+                                      "TelemetryChart");
+  qmlRegisterType<ArcPedalItem>("com.tomicooler.e46track", 1, 0, "ArcPedal");
 
   app.setOrganizationName("E46Track");
   app.setOrganizationDomain("com.tomicooler.bmw");

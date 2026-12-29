@@ -108,12 +108,18 @@ ApplicationWindow {
             width: stackView.width
             height: stackView.height
             model: store.model
+            history: store.facade.history
             logger: store.logger
             latencyMs: store.latencyMs
             kmphDisabled: !store.facade.canMode && store.facade.speedFrequency == 0 && !store.facade.hasLocation
             hasBrake: store.facade.hasBrake
             hasYaw: store.facade.hasYaw
             hasLatg: store.facade.hasLatg
+            isAndroid: store.isAndroid
+            showTelemetryChart: store.showTelemetryChart
+            onShowTelemetryChartChanged: store.showTelemetryChart = showTelemetryChart
+            horizontalChartLayout: store.horizontalChartLayout
+            onHorizontalChartLayoutChanged: store.horizontalChartLayout = horizontalChartLayout
         }
     }
 
@@ -148,6 +154,11 @@ ApplicationWindow {
         id: replaypage
         Replay {
             steeringRatio: store.steeringRatio
+            isAndroid: store.isAndroid
+            showTelemetryChart: store.showTelemetryChart
+            horizontalChartLayout: store.horizontalChartLayout
+            onHorizontalChartLayoutChanged: store.horizontalChartLayout = horizontalChartLayout
+            chartWindowSeconds: store.facade.chartWindowSeconds
             width: stackView.width
             height: stackView.height
         }

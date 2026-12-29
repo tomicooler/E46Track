@@ -12,6 +12,7 @@ Item {
     property string activeTransport: "serial"
     property alias model: facadeObject.model
     property bool serialAvailable: true
+    property bool isAndroid: false
     property alias logger: facadeObject.logger
     property alias latencyMs: facadeObject.latency
     property alias facade: facadeObject
@@ -19,6 +20,8 @@ Item {
     property int wifiDelay: 0
     property int bluetoothDelay: 0
     property double steeringRatio: 15.4
+    property bool showTelemetryChart: true
+    property bool horizontalChartLayout: false
 
     Component.onCompleted: {
         facadeObject.setDelay(serialDelay);
@@ -78,6 +81,9 @@ Item {
         property alias steeringRatio: storeRoot.steeringRatio
         property alias usePhoneImu: facadeObject.usePhoneImu
         property alias imuMountOrientation: facadeObject.imuMountOrientation
+        property alias showTelemetryChart: storeRoot.showTelemetryChart
+        property alias horizontalChartLayout: storeRoot.horizontalChartLayout
+        property alias chartWindowSeconds: facadeObject.chartWindowSeconds
     }
 
     SerialInterface {

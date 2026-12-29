@@ -2,63 +2,52 @@ import QtQuick
 import QtQml
 
 // Displays the understeer / oversteer slip angle (Delta_alpha = alpha_f - alpha_r):
-//   Positive (+) -> Understeer (bar grows right, labeled "US")
-//   Negative (-) -> Oversteer  (bar grows left,  labeled "OS")
-// Color scale by |angle| (full scale = +/-10 deg):
+//   Negative (-) -> OVERSTEER (left-aligned, rear axle slipping more)
+//   Positive (+) -> UNDERSTEER (right-aligned, front axle slipping more)
+// Color scale by |angle|:
 //   <= 2.0 deg : green  (optimal / neutral balance)
-//   <= 4.0 deg : yellow (mild slip)
+//   <= 4.0 deg : yellow/amber (mild slip)
 //   <= 7.0 deg : orange (heavy slip)
 //    > 7.0 deg : red    (excessive scrub / slide)
 SlipAngleForm {
     property double angle: 0.0
     property bool active: false
-    property double maxAngle: 10.0
 
-    property color optimalColor: indicatorColor
-    property color mildColor: indicatorColor
-    property color highColor: indicatorColor
-    property color excessiveColor: indicatorColor
+    property color optimalColor: "#2E7D32"
+    property color mildColor: "#F9A825"
+    property color highColor: "#F57C00"
+    property color excessiveColor: "#D32F2F"
+    property color inactiveColor: "#888888"
 
     function updateDisplay() {
         if (!active) {
-            minusMultiplier = 1.0;
-            plusMultiplier = 0.0;
-            indicatorColor = optimalColor;
-            label.text = qsTr("Slip: --");
+            valueLabel.text = qsTr("--");
+            valueLabel.color = inactiveColor;
+            oversteerLabel.visible = false;
+            understeerLabel.visible = false;
             return;
         }
 
-        var normalized = Math.min(Math.abs(angle) / maxAngle, 1.0);
-        if (angle < 0) {
-            minusMultiplier = 1.0 - normalized;
-            plusMultiplier = 0.0;
-        } else if (angle > 0) {
-            minusMultiplier = 1.0;
-            plusMultiplier = normalized;
-        } else {
-            minusMultiplier = 1.0;
-            plusMultiplier = 0.0;
-        }
-
-        var absAngle = Math.abs(angle);
+        let absAngle = Math.abs(angle);
+        let activeColor = optimalColor;
         if (absAngle <= 2.0) {
-            indicatorColor = optimalColor;
+            activeColor = optimalColor;
         } else if (absAngle <= 4.0) {
-            indicatorColor = mildColor;
+            activeColor = mildColor;
         } else if (absAngle <= 7.0) {
-            indicatorColor = highColor;
+            activeColor = highColor;
         } else {
-            indicatorColor = excessiveColor;
+            activeColor = excessiveColor;
         }
 
-        var formatted = Number(absAngle).toLocaleString(Qt.locale(), 'f', 1);
-        if (absAngle < 0.1) {
-            label.text = qsTr("0.0°");
-        } else if (angle > 0) {
-            label.text = qsTr("%1° US").arg(formatted);
-        } else {
-            label.text = qsTr("%1° OS").arg(formatted);
-        }
+        valueLabel.text = qsTr("%1°").arg(Number(absAngle).toLocaleString(Qt.locale(), 'f', 1));
+        valueLabel.color = activeColor;
+
+        oversteerLabel.color = activeColor;
+        oversteerLabel.visible = angle <= -0.1;
+
+        understeerLabel.color = activeColor;
+        understeerLabel.visible = angle >= 0.1;
     }
 
     onAngleChanged: updateDisplay()

@@ -2,41 +2,71 @@ import QtQuick
 import QtQuick.Controls
 
 Rectangle {
-    property double minusMultiplier: 1.0
-    property double plusMultiplier: 0.0
-    property color indicatorColor: "orange"
+    id: latgRoot
+    property double minusFraction: 0.0
+    property double plusFraction: 0.0
     property alias label: label
 
     width: 200
-    height: 10
-    border.width: 1
-    border.color: "black"
-    color: "white"
+    height: 14
+    radius: height / 2
+    color: Qt.rgba(0.86, 0.88, 0.90, 0.78)
+    clip: true
 
-    Rectangle {
-        width: parent.width / 2 - parent.border.width
-        height: parent.height - 2 * parent.border.width
-        color: indicatorColor
-        x: parent.border.width
-        y: parent.border.width
+    // Left half fill (g < 0), expanding left from center
+    Item {
+        id: leftClip
+        property double halfWidth: latgRoot.width * 0.5
+        property double fillW: halfWidth * Math.max(0.0, Math.min(1.0, latgRoot.minusFraction))
+        x: halfWidth - fillW
+        y: 0
+        width: fillW
+        height: latgRoot.height
+        clip: true
+
+        Rectangle {
+            x: -leftClip.x
+            y: 0
+            width: latgRoot.width
+            height: latgRoot.height
+            radius: latgRoot.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#E7222E" }
+                GradientStop { position: 0.2; color: "#FF7043" }
+                GradientStop { position: 0.5; color: "#FFE082" }
+                GradientStop { position: 0.8; color: "#FF7043" }
+                GradientStop { position: 1.0; color: "#E7222E" }
+            }
+        }
     }
 
-    Rectangle {
-        id: minus
-        width: ((parent.width / 2) - parent.border.width) * minusMultiplier
-        height: parent.height - 2 * parent.border.width
-        color: parent.color
-        x: parent.border.width
-        y: parent.border.width
-    }
+    // Right half fill (g > 0), expanding right from center
+    Item {
+        id: rightClip
+        property double halfWidth: latgRoot.width * 0.5
+        property double fillW: halfWidth * Math.max(0.0, Math.min(1.0, latgRoot.plusFraction))
+        x: halfWidth
+        y: 0
+        width: fillW
+        height: latgRoot.height
+        clip: true
 
-    Rectangle {
-        id: plus
-        width: ((parent.width / 2) - parent.border.width) * plusMultiplier
-        height: parent.height - 2 * parent.border.width
-        color: indicatorColor
-        x: parent.border.width + ((parent.width / 2) - parent.border.width)
-        y: parent.border.width
+        Rectangle {
+            x: -rightClip.x
+            y: 0
+            width: latgRoot.width
+            height: latgRoot.height
+            radius: latgRoot.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "#E7222E" }
+                GradientStop { position: 0.2; color: "#FF7043" }
+                GradientStop { position: 0.5; color: "#FFE082" }
+                GradientStop { position: 0.8; color: "#FF7043" }
+                GradientStop { position: 1.0; color: "#E7222E" }
+            }
+        }
     }
 
     Label {

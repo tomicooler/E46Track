@@ -81,12 +81,22 @@ Facade::Facade(QObject *parent)
           &Facade::imuCalibratingChanged);
   connect(&m_imu, &ImuSensor::mountOrientationChanged, this,
           &Facade::imuMountOrientationChanged);
+  connect(&m_history, &TelemetryHistory::windowSecondsChanged, this,
+          &Facade::chartWindowSecondsChanged);
+  connect(m_model.get(), &Model::updated, this, [this]() {
+    m_history.append(QDateTime::currentMSecsSinceEpoch(), m_model->speed(),
+                     m_model->throttle(), m_model->brake());
+  });
   updateGpsSpeedSource();
 }
 
 Model *Facade::model() { return m_model.get(); }
 
 DataLogger *Facade::logger() { return &m_logger; }
+
+TelemetryHistory *Facade::history() { return &m_history; }
+
+int Facade::chartWindowSeconds() const { return m_history.windowSeconds(); }
 
 int Facade::mode() const { return static_cast<int>(m_mode); }
 
@@ -191,6 +201,7 @@ void Facade::sendRequest() {
 
 void Facade::connected() {
   m_connected = true;
+  m_history.clear();
   last_response = QDateTime::currentMSecsSinceEpoch();
   if (m_mode == PtCanStn) {
     responseTimer.stop();
@@ -220,6 +231,10 @@ void Facade::disconnected() {
     m_stnCan.stop();
   }
   buffer.clear();
+}
+
+void Facade::setChartWindowSeconds(int seconds) {
+  m_history.setWindowSeconds(seconds);
 }
 
 void Facade::setMode(int mode) {

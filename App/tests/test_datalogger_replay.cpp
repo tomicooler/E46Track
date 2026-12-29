@@ -116,6 +116,8 @@ private slots:
     replay.setIndex(3);
     QCOMPARE(replay.model()->timestamp(), 1050);
     QVERIFY(qAbs(replay.model()->rpm() - 3000.0) < 1e-6);
+    QCOMPARE(replay.history()->samples().size(), 4);
+    QCOMPARE(replay.history()->samples().last().timestampMs, 1050);
     replay.setIndex(5);
     QCOMPARE(replay.model()->timestamp(), 1083);
     QVERIFY(qAbs(replay.model()->rpm() - (2000.0 + 10000.0 / 6.0)) < 1e-3);

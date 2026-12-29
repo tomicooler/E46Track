@@ -33,13 +33,23 @@ Rectangle {
         }
     }
 
-    Label {
-        id: label
+    Rectangle {
         anchors.horizontalCenter: arrow.horizontalCenter
-        anchors.verticalCenter: arrow.verticalCenter
-        anchors.verticalCenterOffset: arrow.height
-        font.bold: true
-        font.pointSize: (wheel.width / 24) > 4 ? (wheel.width / 24) : 4
+        anchors.top: arrow.bottom
+        anchors.topMargin: 2
+        width: label.implicitWidth + 10
+        height: label.implicitHeight + 4
+        radius: height / 2
+        color: Qt.rgba(0.86, 0.88, 0.90, 0.78)
         antialiasing: true
+
+        Label {
+            id: label
+            anchors.centerIn: parent
+            color: "#1A1D24"
+            font.bold: true
+            font.pointSize: (wheel.width / 24) > 4 ? (wheel.width / 24) : 4
+            antialiasing: true
+        }
     }
 }
