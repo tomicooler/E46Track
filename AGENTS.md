@@ -27,7 +27,8 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
   - `webapp/main.go` — Go launcher web server on `:5000` serving `static/` and `~/Downloads` at `/downloads/`.
   - `e46track.service`, `e46launcher.service`, `bbpi.service`, `bbpi.socket` — systemd units (note: `qt5-webglplugin` was removed in Qt 6; update Raspberry Pi display strategy if reviving Pi deployment on Qt 6).
   - `42-latency-ttyUSB0.rules`, `latency_fixer.sh` — udev rule setting FTDI USB serial `latency_timer` to `1` ms.
-- `doc/` — Reverse-engineering notes, calibration charts, screenshots, and `doc/latency.md` (DS2 protocol speed limits, software bottlenecks, and Bluetooth OBD roadmap).
+- `doc/` — Reverse-engineering notes, calibration charts, screenshots, `doc/latency.md` (DS2 protocol speed limits, software bottlenecks, and Bluetooth OBD roadmap), and `doc/setup-dev-env.md` (from-zero dev setup and signed Google Play `.aab` release workflow).
+- `docker/` — Reproducible Android build container (`docker/android.Dockerfile` + `docker/build-android.sh`) bundling JDK 17, Android SDK 36, NDK r28+, and matching Qt 6 host + Android ABIs.
 
 ## Build & Run
 
@@ -35,7 +36,8 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
 - CMake 3.16+, C++17 compiler, Qt 6 (6.8 LTS or newer recommended; tested on Qt 6.12):
   - `Core`, `Gui`, `Quick`, `QuickControls2`, `Network`, `Positioning`, `Svg`, `LinguistTools`, plus `SerialPort` on desktop (and `Bluetooth` / `qt6-connectivity` once Bluetooth OBD support is added).
 - Android builds (Google Play target API 36 / 16 KB page-size compliance):
-  - Qt 6 for Android (Qt 6.10+ or Qt 6.8.5+ with 16 KB-aligned prebuilts), Android SDK Platform 36, Build-Tools 36.x, Android NDK r28+, JDK 17.
+  - Recommended: `./docker/build-android.sh` (see `doc/setup-dev-env.md`).
+  - Native host: Qt 6 for Android (Qt 6.10+ or Qt 6.8.5+ with 16 KB-aligned prebuilts), Android SDK Platform 36, Build-Tools 36.x, Android NDK r28+, JDK 17.
 - Go (only for `raspberry/webapp`).
 
 ### Desktop Build (`App`)
