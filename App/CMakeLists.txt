@@ -12,6 +12,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 REQUIRED COMPONENTS
+  Bluetooth
   Core
   Gui
   Quick
@@ -28,6 +29,8 @@ endif()
 
 add_library(e46track_core STATIC
   adapterframer.h
+  bluetoothinterface.cpp
+  bluetoothinterface.h
   tcpinterface.cpp
   tcpinterface.h
   ds2message.h
@@ -50,6 +53,7 @@ add_library(e46track_core STATIC
 target_include_directories(e46track_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(e46track_core PUBLIC
+  Qt6::Bluetooth
   Qt6::Core
   Qt6::Gui
   Qt6::Quick

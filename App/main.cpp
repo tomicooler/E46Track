@@ -5,6 +5,7 @@
 #ifndef Q_OS_ANDROID
 #include "serialinterface.h"
 #endif
+#include "bluetoothinterface.h"
 #include "tcpinterface.h"
 
 #include "converter.h"
@@ -20,6 +21,8 @@ int main(int argc, char *argv[]) {
   qmlRegisterType<SerialInterface>("com.tomicooler.e46track", 1, 0,
                                    "SerialInterface");
 #endif
+  qmlRegisterType<BluetoothInterface>("com.tomicooler.e46track", 1, 0,
+                                      "BluetoothInterface");
   qmlRegisterType<TCPInterface>("com.tomicooler.e46track", 1, 0,
                                 "TCPInterface");
 
