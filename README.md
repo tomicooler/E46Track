@@ -1,6 +1,6 @@
 # E46Track
 
-E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 owners. It is more like a toy due to latency problems.
+E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 owners.
 
 **What data is collected?**
  - speed (km/h)
@@ -18,16 +18,18 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
  - whatever you like, it's a simple CSV
 
 **Do I need to modify my car in any way?**
- - No, not for this app.
+ - **No** for K-Line mode — it works directly through the factory OBD2 port.
+ - **Yes** if you want to use **PT-CAN** mode — the E46 M3 does not wire PT-CAN to the OBD2 port from the factory, so PT-CAN High/Low must be routed to OBD2 Pins 6 & 14 (see [doc/pt-can.md](doc/pt-can.md)).
 
 **Why it is a "not so serious" application?**
- - The data is queried from the car (the same way as you go live diagnostic mode with INPA software).
- - Need to make 5 separate queries each takes up 150ms (one is 250ms). The queries are configurable, e.g: speed is disabled by default.
- - Anyway the replaying tool interpolates the data series, it is enhanced a bit.
+ - It started as a hobby project, and in **K-Line** mode data is queried from the car like INPA over the fixed 9600-baud bus (~160–200 ms per full cycle / ~5–6 Hz with interleaved DME/DSC polling; queries are configurable and speed is disabled by default in favor of GPS).
+ - In **PT-CAN** mode (500 kbps), latency drops to **~10–20 ms** (50–100 Hz live, 50 Hz CSV), though hydraulic brake pressure is not broadcast on street MK60 units.
+ - In both modes, the replay tool linearly interpolates the CSV to **60 fps** for smooth video overlays.
 
  **Why don't I use CAN?**
   - There are already cool options out there. [RaceCapture](https://wiki.autosportlabs.com/BMW_E46_CAN)
   - The goal of this project was to get familiar with my car and improve myself and share the knowledge with everyone interested.
+  - Update: E46Track now **does** offer a **PT-CAN** option (using an OBDLink LX / STN11xx adapter) combined with the **phone's built-in gyroscope & accelerometer** for 50 Hz yaw rate, lateral G, and slip angle (see [doc/pt-can.md](doc/pt-can.md)).
 
 
 <a href="https://www.youtube.com/watch?v=AsgBUrbKjHc">Demo Video</a>
