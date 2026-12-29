@@ -52,14 +52,16 @@ ReplayForm {
         }
 
         onIndexChanged: {
-            if (index >= (size - 1)) {
+            if (replaymodel.index >= (replaymodel.size - 1)) {
                 playPauseButton.checked = false;
             }
 
-            slider.value = index
+            slider.value = replaymodel.index;
         }
 
-        onError: info.displayDialog(qsTr("error"), message)
+        onError: function(message) {
+            info.displayDialog(qsTr("error"), message);
+        }
     }
 
     slider.to: replaymodel.size - 1

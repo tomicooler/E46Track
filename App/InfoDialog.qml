@@ -27,7 +27,7 @@ Item {
             verticalAlignment: Label.AlignVCenter
             wrapMode: Label.Wrap
 
-            onLinkActivated: {
+            onLinkActivated: function(link) {
                 Qt.openUrlExternally(link);
             }
         }

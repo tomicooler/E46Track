@@ -4,7 +4,7 @@
 #include <QFile>
 #include <QObject>
 #include <QUrl>
-#include <QVector>
+#include <QList>
 
 #include <optional>
 
@@ -13,10 +13,10 @@
 class ReplayModel : public QObject {
   Q_OBJECT
 
-  Q_PROPERTY(Model *model READ model CONSTANT);
-  Q_PROPERTY(int index READ index WRITE setIndex NOTIFY indexChanged);
-  Q_PROPERTY(int size READ size NOTIFY sizeChanged);
-  Q_PROPERTY(bool hasSpeed READ hasSpeed NOTIFY hasSpeedChanged);
+  Q_PROPERTY(Model *model READ model CONSTANT)
+  Q_PROPERTY(int index READ index WRITE setIndex NOTIFY indexChanged)
+  Q_PROPERTY(int size READ size NOTIFY sizeChanged)
+  Q_PROPERTY(bool hasSpeed READ hasSpeed NOTIFY hasSpeedChanged)
 
 public:
   explicit ReplayModel(QObject *parent = nullptr);
@@ -47,7 +47,7 @@ signals:
 
 private:
   Model m_model;
-  QVector<Model::Data> m_sequence;
+  QList<Model::Data> m_sequence;
   int m_index{};
   int m_size{};
   bool m_playing{false};

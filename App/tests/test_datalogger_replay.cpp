@@ -229,6 +229,25 @@ private slots:
     QCOMPARE(replay.model()->rpm(), 8000.0);
   }
 
+  void playPauseAdvancesFramesWithoutWarnings() {
+    const QString csvPath = tempHome.filePath("short_playback.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write(
+        "timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+        "1000,0,0,0,1.0,1500,0,0\n"
+        "1034,10,0,0,1.5,2000,0,0\n");
+    f.close();
+
+    ReplayModel replay;
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(replay.size(), 3);
+    QCOMPARE(replay.index(), 0);
+
+    replay.playPause();
+    QTRY_COMPARE_WITH_TIMEOUT(replay.index(), 2, 1000);
+  }
+
 private:
   QTemporaryDir tempHome;
 };

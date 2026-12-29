@@ -181,7 +181,7 @@ void ReplayModel::next() {
     if (m_index < m_sequence.size() - 1) {
       const qint64 delayMs = std::max<qint64>(
           0, m_sequence.at(m_index + 1).timestamp - m_model.timestamp());
-      QTimer::singleShot(delayMs, this, SLOT(next()));
+      QTimer::singleShot(delayMs, this, &ReplayModel::next);
     } else {
       m_playing = false;
     }
