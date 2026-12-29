@@ -100,13 +100,28 @@ private slots:
     replay.loadUrl(QUrl::fromLocalFile(csvPath));
     QCOMPARE(errorSpy.count(), 0);
     QVERIFY(!replay.hasSpeed());
-    // 100 ms gap at 60 fps -> 6 interpolated frames + 2 endpoints = 8 frames
-    QCOMPARE(replay.size(), 8);
+    // 100 ms gap at 60 fps -> 6 intervals -> 5 intermediate frames + 2 endpoints
+    // = 7 frames (timestamps 1000, 1017, 1033, 1050, 1067, 1083, 1100; no dupe)
+    QCOMPARE(replay.size(), 7);
     // Verify GPS fields are populated on replay model
     QCOMPARE(replay.model()->latitude(), 47.5);
     QCOMPARE(replay.model()->longitude(), 19.0);
     QCOMPARE(replay.model()->altitude(), 120.0);
     QCOMPARE(replay.model()->bearing(), 90.0);
+
+    // Check intermediate timestamps and interpolated values have no drift or dupes
+    replay.setIndex(1);
+    QCOMPARE(replay.model()->timestamp(), 1017);
+    QVERIFY(qAbs(replay.model()->rpm() - (2000.0 + 2000.0 / 6.0)) < 1e-3);
+    replay.setIndex(3);
+    QCOMPARE(replay.model()->timestamp(), 1050);
+    QVERIFY(qAbs(replay.model()->rpm() - 3000.0) < 1e-6);
+    replay.setIndex(5);
+    QCOMPARE(replay.model()->timestamp(), 1083);
+    QVERIFY(qAbs(replay.model()->rpm() - (2000.0 + 10000.0 / 6.0)) < 1e-3);
+    replay.setIndex(6);
+    QCOMPARE(replay.model()->timestamp(), 1100);
+    QCOMPARE(replay.model()->rpm(), 4000.0);
 
     const QString exportDir = replay.exportDirectory();
     QVERIFY(QDir(exportDir).exists());
@@ -177,6 +192,41 @@ private slots:
     DataLogger logger;
     logger.setLogging(true);
     QVERIFY(!logger.logging());
+  }
+
+  void interpolatesOneSecondAt60FpsWithoutDriftAndWrapsBearing() {
+    const QString csvPath = tempHome.filePath("one_second_wrap.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write(
+        "timestamp,lat,lon,alt,bearing,speed,brake,steer,throttle,rpm,yaw,latg\n"
+        "1000,47.0,19.0,100.0,355.0,50.0,0.0,-30.0,1.0,2000,-10.0,-0.5\n"
+        "2000,48.0,20.0,110.0,5.0,110.0,60.0,30.0,4.0,8000,10.0,0.5\n");
+    f.close();
+
+    ReplayModel replay;
+    QSignalSpy errorSpy(&replay, &ReplayModel::error);
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(errorSpy.count(), 0);
+    // 1000 ms at 60 fps = 60 intervals -> 61 frames total (0..60)
+    QCOMPARE(replay.size(), 61);
+
+    // Exact midpoint (frame 30): 1500 ms, bearing crosses 0 deg (355 -> 5)
+    replay.setIndex(30);
+    QCOMPARE(replay.model()->timestamp(), 1500);
+    QVERIFY(qAbs(replay.model()->rpm() - 5000.0) < 1e-6);
+    QVERIFY(qAbs(replay.model()->speed() - 80.0) < 1e-6);
+    QVERIFY(qAbs(replay.model()->steeringAngle() - 0.0) < 1e-6);
+    QVERIFY(replay.model()->bearing() < 1e-6 ||
+            qAbs(replay.model()->bearing() - 360.0) < 1e-6);
+
+    // Penultimate frame (59) must NOT duplicate final endpoint (60)
+    replay.setIndex(59);
+    QCOMPARE(replay.model()->timestamp(), 1983);
+    QVERIFY(qAbs(replay.model()->rpm() - 7900.0) < 1e-6);
+    replay.setIndex(60);
+    QCOMPARE(replay.model()->timestamp(), 2000);
+    QCOMPARE(replay.model()->rpm(), 8000.0);
   }
 
 private:

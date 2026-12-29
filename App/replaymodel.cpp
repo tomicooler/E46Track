@@ -10,7 +10,28 @@
 #include <QTextStream>
 #include <QTimer>
 
+#include <algorithm>
 #include <cmath>
+
+namespace {
+
+constexpr double kReplayTargetFps = 60.0;
+
+double interpolateBearing(double fromDeg, double toDeg, double t) {
+  double delta = std::fmod(toDeg - fromDeg, 360.0);
+  if (delta > 180.0) {
+    delta -= 360.0;
+  } else if (delta < -180.0) {
+    delta += 360.0;
+  }
+  double result = std::fmod(fromDeg + delta * t, 360.0);
+  if (result < 0.0) {
+    result += 360.0;
+  }
+  return result;
+}
+
+} // namespace
 
 ReplayModel::ReplayModel(QObject *parent) : QObject(parent) {}
 
@@ -96,47 +117,43 @@ void ReplayModel::loadUrl(const QUrl &url) {
     m_hasSpeed = m_hasSpeed || data.speed > 0.0;
 
     if (!m_sequence.isEmpty()) { // interpolate to 60 fps
-      Model::Data prev_data = m_sequence.last();
-      double diff_timestamp = data.timestamp - prev_data.timestamp;
-      double divider = diff_timestamp * 60.0 / 1000.0;
-      int additional_frame_count = divider;
+      const Model::Data start = m_sequence.last();
+      const qint64 diff_timestamp = data.timestamp - start.timestamp;
+      if (diff_timestamp > 0) {
+        const int intervals = std::max(
+            1, static_cast<int>(std::llround(
+                   static_cast<double>(diff_timestamp) * kReplayTargetFps /
+                   1000.0)));
 
-      if (additional_frame_count > 0) {
-        diff_timestamp /= divider;
-
-        // When location updates are slower than the other data upate rate, the
-        // interpolation won't be accurate for the location data. E.g: my phone
-        // max update rate on location is 1 sec, a tipical roundtrip for inpa
-        // data is 400-500 ms.. Anyway this is a PoC forr location updates.
-        double diff_latitude = (data.latitude - prev_data.latitude) / divider;
-        double diff_longitude =
-            (data.longitude - prev_data.longitude) / divider;
-        double diff_altitude = (data.altitude - prev_data.altitude) / divider;
-        double diff_bearing = (data.bearing - prev_data.bearing) / divider;
-
-        double diff_speed = (data.speed - prev_data.speed) / divider;
-        double diff_brake = (data.brake - prev_data.brake) / divider;
-        double diff_steeringAngle =
-            (data.steeringAngle - prev_data.steeringAngle) / divider;
-        double diff_throttle = (data.throttle - prev_data.throttle) / divider;
-        double diff_rpm = (data.rpm - prev_data.rpm) / divider;
-        double diff_yaw = (data.yaw - prev_data.yaw) / divider;
-        double diff_latg = (data.latg - prev_data.latg) / divider;
-
-        for (int i = 0; i < additional_frame_count; ++i) {
-          prev_data.timestamp += diff_timestamp;
-          prev_data.latitude += diff_latitude;
-          prev_data.longitude += diff_longitude;
-          prev_data.altitude += diff_altitude;
-          prev_data.bearing += diff_bearing;
-          prev_data.speed += diff_speed;
-          prev_data.brake += diff_brake;
-          prev_data.steeringAngle += diff_steeringAngle;
-          prev_data.throttle += diff_throttle;
-          prev_data.rpm += diff_rpm;
-          prev_data.yaw += diff_yaw;
-          prev_data.latg += diff_latg;
-          m_sequence << prev_data;
+        // Insert (intervals - 1) intermediate frames strictly between start
+        // and data; data itself is appended after the loop at t = 1.0.
+        // Computing each frame directly from start and data avoids cumulative
+        // integer-truncation drift on timestamps and duplicate endpoint frames.
+        for (int i = 1; i < intervals; ++i) {
+          const double t =
+              static_cast<double>(i) / static_cast<double>(intervals);
+          Model::Data frame;
+          frame.timestamp =
+              start.timestamp +
+              std::llround(static_cast<double>(diff_timestamp) * t);
+          frame.latitude =
+              start.latitude + (data.latitude - start.latitude) * t;
+          frame.longitude =
+              start.longitude + (data.longitude - start.longitude) * t;
+          frame.altitude =
+              start.altitude + (data.altitude - start.altitude) * t;
+          frame.bearing = interpolateBearing(start.bearing, data.bearing, t);
+          frame.speed = start.speed + (data.speed - start.speed) * t;
+          frame.brake = start.brake + (data.brake - start.brake) * t;
+          frame.steeringAngle =
+              start.steeringAngle +
+              (data.steeringAngle - start.steeringAngle) * t;
+          frame.throttle =
+              start.throttle + (data.throttle - start.throttle) * t;
+          frame.rpm = start.rpm + (data.rpm - start.rpm) * t;
+          frame.yaw = start.yaw + (data.yaw - start.yaw) * t;
+          frame.latg = start.latg + (data.latg - start.latg) * t;
+          m_sequence << frame;
         }
       }
     }
@@ -162,9 +179,9 @@ void ReplayModel::next() {
   setIndex(m_index + 1);
   if (m_playing) {
     if (m_index < m_sequence.size() - 1) {
-      QTimer::singleShot(m_sequence.at(m_index + 1).timestamp -
-                             m_model.timestamp(),
-                         this, SLOT(next()));
+      const qint64 delayMs = std::max<qint64>(
+          0, m_sequence.at(m_index + 1).timestamp - m_model.timestamp());
+      QTimer::singleShot(delayMs, this, SLOT(next()));
     } else {
       m_playing = false;
     }
