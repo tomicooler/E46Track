@@ -14,6 +14,7 @@ public:
 
   Q_INVOKABLE void connectToHost(const QString &host, int port);
   bool connecting() const;
+  bool lowDelayEnabled();
 
 signals:
   void connected();

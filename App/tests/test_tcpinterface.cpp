@@ -28,6 +28,7 @@ private slots:
     client.connectToHost("127.0.0.1", server.serverPort());
     QTRY_COMPARE_WITH_TIMEOUT(connectedSpy.count(), 1, 2000);
     QVERIFY(serverSocket != nullptr);
+    QVERIFY(client.lowDelayEnabled());
 
     const QByteArray payload = QByteArray::fromHex("12050b031f");
     client.sendData(payload);

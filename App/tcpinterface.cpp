@@ -28,6 +28,10 @@ bool TCPInterface::connecting() const {
   return m_socket.state() == QTcpSocket::ConnectingState;
 }
 
+bool TCPInterface::lowDelayEnabled() {
+  return m_socket.socketOption(QAbstractSocket::LowDelayOption).toInt() == 1;
+}
+
 void TCPInterface::sendData(const QByteArray &data) {
   if (m_socket.isOpen()) {
     QByteArray framedData = QByteArray::fromHex("000212c02100003c00");
@@ -56,6 +60,7 @@ void TCPInterface::handleStateChanged(QAbstractSocket::SocketState state) {
 
 void TCPInterface::handleConnected() {
   qDebug() << "connected";
+  m_socket.setSocketOption(QAbstractSocket::LowDelayOption, 1);
   emit connected();
   emit displayDialog(tr("Wifi interface"), tr("Connection successful!"));
 }
