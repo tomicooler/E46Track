@@ -6,6 +6,7 @@
 
 #include "datalogger.h"
 #include "ds2message.h"
+#include "imusensor.h"
 #include "location.h"
 #include "requester.h"
 #include "stncanprotocol.h"
@@ -19,6 +20,17 @@ class Facade : public QObject {
   Q_PROPERTY(bool canMode READ canMode NOTIFY modeChanged)
   Q_PROPERTY(bool hasDscBrakeYawLatg READ hasDscBrakeYawLatg NOTIFY
                  hasDscBrakeYawLatgChanged)
+  Q_PROPERTY(bool hasBrake READ hasBrake NOTIFY telemetryAvailabilityChanged)
+  Q_PROPERTY(bool hasYaw READ hasYaw NOTIFY telemetryAvailabilityChanged)
+  Q_PROPERTY(bool hasLatg READ hasLatg NOTIFY telemetryAvailabilityChanged)
+  Q_PROPERTY(bool imuAvailable READ imuAvailable CONSTANT)
+  Q_PROPERTY(bool usePhoneImu READ usePhoneImu WRITE setUsePhoneImu NOTIFY
+                 usePhoneImuChanged)
+  Q_PROPERTY(int imuMountOrientation READ imuMountOrientation WRITE
+                 setImuMountOrientation NOTIFY imuMountOrientationChanged)
+  Q_PROPERTY(bool imuCalibrated READ imuCalibrated NOTIFY imuCalibratedChanged)
+  Q_PROPERTY(
+      bool imuCalibrating READ imuCalibrating NOTIFY imuCalibratingChanged)
   Q_PROPERTY(int delay READ delay WRITE setDelay NOTIFY delayChanged)
   Q_PROPERTY(int responseTimeoutMs READ responseTimeoutMs WRITE
                  setResponseTimeoutMs NOTIFY responseTimeoutMsChanged)
@@ -53,7 +65,17 @@ public:
   int mode() const;
   bool canMode() const;
   bool hasDscBrakeYawLatg() const;
+  bool hasBrake() const;
+  bool hasYaw() const;
+  bool hasLatg() const;
+  bool imuAvailable() const;
+  bool usePhoneImu() const;
+  int imuMountOrientation() const;
+  bool imuCalibrated() const;
+  bool imuCalibrating() const;
   int delay() const;
+
+  Q_INVOKABLE void calibrateImu();
   int responseTimeoutMs() const;
   int latency() const;
 
@@ -68,6 +90,11 @@ signals:
   void sendData(const QByteArray &data);
   void modeChanged(int mode);
   void hasDscBrakeYawLatgChanged(bool available);
+  void telemetryAvailabilityChanged();
+  void usePhoneImuChanged(bool enabled);
+  void imuMountOrientationChanged(int orientation);
+  void imuCalibratedChanged(bool calibrated);
+  void imuCalibratingChanged(bool calibrating);
   void canError(const QString &message);
   void delayChanged(int delay);
   void responseTimeoutMsChanged(int responseTimeoutMs);
@@ -85,6 +112,8 @@ public slots:
   void connected();
   void disconnected();
   void setMode(int mode);
+  void setUsePhoneImu(bool enabled);
+  void setImuMountOrientation(int orientation);
   void setDelay(int delay);
   void setResponseTimeoutMs(int responseTimeoutMs);
   void setLatency(int latency);
@@ -106,10 +135,12 @@ private:
   void chooseNextRequester();
   void resumeIfIdle();
   void updateGpsSpeedSource();
+  void updateImuRunningState();
 
 private:
   std::shared_ptr<Model> m_model;
   Mode m_mode{KlineDs2};
+  bool m_usePhoneImu{true};
   size_t index{};
   QByteArray buffer;
   DS2Parser parser;
@@ -131,6 +162,7 @@ private:
 
   std::vector<Requester> requesters;
   Location location;
+  ImuSensor m_imu;
   bool m_connected{false};
   bool m_hasLocation{false};
   QTimer responseTimer;

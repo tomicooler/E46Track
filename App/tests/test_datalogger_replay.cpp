@@ -265,6 +265,21 @@ private slots:
     QVERIFY(!replay.hasYaw());
     QVERIFY(!replay.hasLatg());
 
+    // PT-CAN + Phone IMU CSV: yaw & latg populated from phone IMU, brake is 0
+    const QString ptCanImuPath = tempHome.filePath("ptcan_with_imu.csv");
+    QFile fImu(ptCanImuPath);
+    QVERIFY(fImu.open(QFile::WriteOnly | QFile::Text));
+    fImu.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+               "1000,110.0,0.0,25.0,2.5,4500,12.5,0.45\n"
+               "1020,112.0,0.0,26.0,2.6,4600,13.0,0.48\n");
+    fImu.close();
+
+    replay.loadUrl(QUrl::fromLocalFile(ptCanImuPath));
+    QVERIFY(replay.hasSpeed());
+    QVERIFY(!replay.hasBrake());
+    QVERIFY(replay.hasYaw());
+    QVERIFY(replay.hasLatg());
+
     // K-Line CSV with DSC channels populated
     const QString klinePath = tempHome.filePath("kline_full.csv");
     QFile f2(klinePath);

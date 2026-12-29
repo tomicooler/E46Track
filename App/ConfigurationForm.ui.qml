@@ -19,6 +19,10 @@ Page {
     property alias responseTimeout: responseTimeout
     property alias steeringRackPreset: steeringRackPreset
     property alias steeringRatio: steeringRatio
+    property alias usePhoneImu: usePhoneImu
+    property alias imuMountOrientation: imuMountOrientation
+    property alias calibrateImuButton: calibrateImuButton
+    property alias imuStatusLabel: imuStatusLabel
 
     ScrollView {
         anchors.fill: parent
@@ -366,6 +370,77 @@ Page {
                     to: 300
                     stepSize: 1
                     editable: true
+                }
+            }
+
+            MenuSeparator {
+                Layout.fillWidth: true
+            }
+
+            Label {
+                text: qsTr("Phone IMU (PT-CAN Yaw & Lateral G)")
+                font.bold: true
+                font.pointSize: 12
+            }
+
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                opacity: 0.7
+                font.pointSize: 9
+                text: qsTr("Street E46 MK60 units do not broadcast yaw rate or lateral G on PT-CAN. Enable Phone IMU to supply 50 Hz yaw rate, lateral G, and slip angle from your phone's gyroscope and accelerometer (requires a rigid mount; ignored in K-Line mode).")
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Use Phone IMU in PT-CAN mode")
+                    font.bold: true
+                }
+
+                Switch {
+                    id: usePhoneImu
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    text: qsTr("Mount")
+                    font.bold: true
+                }
+
+                ComboBox {
+                    id: imuMountOrientation
+                    Layout.fillWidth: true
+                    model: [
+                        qsTr("Facing driver (dash / windshield)"),
+                        qsTr("Flat (screen up, top forward)"),
+                        qsTr("Facing forward (windshield camera)")
+                    ]
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Button {
+                    id: calibrateImuButton
+                    text: qsTr("Calibrate IMU")
+                }
+
+                Label {
+                    id: imuStatusLabel
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                    opacity: 0.75
+                    font.pointSize: 9
                 }
             }
 

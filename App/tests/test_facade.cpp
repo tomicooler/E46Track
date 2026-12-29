@@ -187,12 +187,30 @@ private slots:
 
     QVERIFY(!facade.canMode());
     QVERIFY(facade.hasDscBrakeYawLatg());
+    QVERIFY(facade.hasBrake());
+    QVERIFY(facade.hasYaw());
+    QVERIFY(facade.hasLatg());
     QSignalSpy dscAvailSpy(&facade, &Facade::hasDscBrakeYawLatgChanged);
+    QSignalSpy telemSpy(&facade, &Facade::telemetryAvailabilityChanged);
     facade.setMode(Facade::PtCanStn);
     QVERIFY(facade.canMode());
     QVERIFY(!facade.hasDscBrakeYawLatg());
+    QVERIFY(!facade.hasBrake());
+    QCOMPARE(facade.hasYaw(), facade.usePhoneImu() && facade.imuAvailable());
+    QCOMPARE(facade.hasLatg(), facade.hasYaw());
     QCOMPARE(modeSpy.count(), 1);
     QCOMPARE(dscAvailSpy.count(), 1);
+    QCOMPARE(telemSpy.count(), 1);
+
+    QSignalSpy imuToggleSpy(&facade, &Facade::usePhoneImuChanged);
+    QSignalSpy imuMountSpy(&facade, &Facade::imuMountOrientationChanged);
+    facade.setUsePhoneImu(false);
+    QVERIFY(!facade.usePhoneImu());
+    QCOMPARE(imuToggleSpy.count(), 1);
+    facade.setImuMountOrientation(ImuProcessor::FlatScreenUp);
+    QCOMPARE(facade.imuMountOrientation(),
+             static_cast<int>(ImuProcessor::FlatScreenUp));
+    QCOMPARE(imuMountSpy.count(), 1);
 
     facade.connected();
     QCOMPARE(sendSpy.count(), 1);

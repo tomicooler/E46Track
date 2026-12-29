@@ -63,7 +63,7 @@ Facade::Facade(QObject *parent)
                     m_model,
                     m_dscOffsetsFrequency,
                     quint8{12}}},
-      location(m_model), m_hasLocation(location.hasLocation()) {
+      location(m_model), m_imu(m_model), m_hasLocation(location.hasLocation()) {
   logger()->setModel(m_model);
   logger()->setHasLocation(location.hasLocation());
   responseTimer.setInterval(std::chrono::milliseconds{m_responseTimeoutMs});
@@ -75,6 +75,12 @@ Facade::Facade(QObject *parent)
   connect(&m_stnCan, &StnCanProtocol::frameReceived, this,
           &Facade::handleCanFrame);
   connect(&m_stnCan, &StnCanProtocol::errorOccurred, this, &Facade::canError);
+  connect(&m_imu, &ImuSensor::calibratedChanged, this,
+          &Facade::imuCalibratedChanged);
+  connect(&m_imu, &ImuSensor::calibratingChanged, this,
+          &Facade::imuCalibratingChanged);
+  connect(&m_imu, &ImuSensor::mountOrientationChanged, this,
+          &Facade::imuMountOrientationChanged);
   updateGpsSpeedSource();
 }
 
@@ -89,6 +95,27 @@ bool Facade::canMode() const { return m_mode == PtCanStn; }
 bool Facade::hasDscBrakeYawLatg() const {
   return m_mode == KlineDs2 && m_dscBrakeYawLatgFrequency > 0;
 }
+
+bool Facade::hasBrake() const { return hasDscBrakeYawLatg(); }
+
+bool Facade::hasYaw() const {
+  return hasDscBrakeYawLatg() ||
+         (m_mode == PtCanStn && m_usePhoneImu && m_imu.available());
+}
+
+bool Facade::hasLatg() const { return hasYaw(); }
+
+bool Facade::imuAvailable() const { return m_imu.available(); }
+
+bool Facade::usePhoneImu() const { return m_usePhoneImu; }
+
+int Facade::imuMountOrientation() const { return m_imu.mountOrientation(); }
+
+bool Facade::imuCalibrated() const { return m_imu.calibrated(); }
+
+bool Facade::imuCalibrating() const { return m_imu.calibrating(); }
+
+void Facade::calibrateImu() { m_imu.calibrate(); }
 
 int Facade::delay() const { return m_delay; }
 
@@ -171,11 +198,13 @@ void Facade::connected() {
     m_canDirty = false;
     m_lastCanFrameMs = last_response;
     m_canLogTimer.start();
+    updateImuRunningState();
     m_stnCan.start();
     return;
   }
 
   m_canLogTimer.stop();
+  updateImuRunningState();
   index = -1;
   chooseNextRequester();
   QTimer::singleShot(100, this, &Facade::sendRequest);
@@ -186,6 +215,7 @@ void Facade::disconnected() {
   responseTimer.stop();
   m_canLogTimer.stop();
   m_canDirty = false;
+  m_imu.stop();
   if (m_mode == PtCanStn) {
     m_stnCan.stop();
   }
@@ -200,10 +230,30 @@ void Facade::setMode(int mode) {
   const bool prevDsc = hasDscBrakeYawLatg();
   m_mode = next;
   updateGpsSpeedSource();
+  updateImuRunningState();
   emit modeChanged(static_cast<int>(m_mode));
   if (prevDsc != hasDscBrakeYawLatg()) {
     emit hasDscBrakeYawLatgChanged(hasDscBrakeYawLatg());
   }
+  emit telemetryAvailabilityChanged();
+}
+
+void Facade::setUsePhoneImu(bool enabled) {
+  if (m_usePhoneImu == enabled)
+    return;
+
+  m_usePhoneImu = enabled;
+  updateImuRunningState();
+  if (m_mode == PtCanStn && !m_usePhoneImu) {
+    m_model->setYaw(0.0);
+    m_model->setLatg(0.0);
+  }
+  emit usePhoneImuChanged(m_usePhoneImu);
+  emit telemetryAvailabilityChanged();
+}
+
+void Facade::setImuMountOrientation(int orientation) {
+  m_imu.setMountOrientation(orientation);
 }
 
 void Facade::setDelay(int delay) {
@@ -284,6 +334,7 @@ void Facade::setDscBrakeYawLatgFrequency(int dscBrakeYawLatgFrequency) {
   emit dscBrakeYawLatgFrequencyChanged(m_dscBrakeYawLatgFrequency);
   if (prevDsc != hasDscBrakeYawLatg()) {
     emit hasDscBrakeYawLatgChanged(hasDscBrakeYawLatg());
+    emit telemetryAvailabilityChanged();
   }
   resumeIfIdle();
 }
@@ -356,4 +407,14 @@ void Facade::updateGpsSpeedSource() {
   // polling) over 1 Hz GPS GroundSpeed so GPS updates keep logging coordinates
   // without introducing 1 Hz spikes into model->speed().
   location.setUseGpsSpeed(m_mode != PtCanStn && m_speedFrequency == 0);
+}
+
+void Facade::updateImuRunningState() {
+  // Phone IMU is used exclusively in PT-CAN mode so it never conflicts with
+  // the MK60 Bosch yaw/lateral-G sensor in K-Line mode.
+  if (m_connected && m_mode == PtCanStn && m_usePhoneImu && m_imu.available()) {
+    m_imu.start();
+  } else {
+    m_imu.stop();
+  }
 }

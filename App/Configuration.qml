@@ -118,6 +118,35 @@ ConfigurationForm {
     presetAllButton.onClicked: applyValues(1, 0, 1, 1, 20)
     presetDmeOnlyButton.onClicked: applyValues(1, 0, 0, 0, 0)
 
+    usePhoneImu.enabled: facade ? facade.imuAvailable : false
+    usePhoneImu.onToggled: {
+        if (!initializing && facade) {
+            facade.setUsePhoneImu(usePhoneImu.checked);
+        }
+    }
+
+    imuMountOrientation.enabled: facade ? (facade.imuAvailable && usePhoneImu.checked) : false
+    imuMountOrientation.onActivated: function(idx) {
+        if (!initializing && facade) {
+            facade.setImuMountOrientation(idx);
+        }
+    }
+
+    calibrateImuButton.enabled: facade ? (facade.imuAvailable && usePhoneImu.checked && !facade.imuCalibrating) : false
+    calibrateImuButton.onClicked: {
+        if (facade) {
+            facade.calibrateImu();
+        }
+    }
+
+    imuStatusLabel.text: !facade || !facade.imuAvailable
+        ? qsTr("No gyroscope / accelerometer detected on this device.")
+        : facade.imuCalibrating
+        ? qsTr("Calibrating — keep car stationary (~0.5 s)...")
+        : facade.imuCalibrated
+        ? qsTr("Calibrated (tap while parked to re-zero tilt & gyro bias).")
+        : qsTr("Not yet calibrated (auto-calibrates on PT-CAN connect).")
+
     Component.onCompleted: {
         if (facade) {
             throttleAndRPMFrequency.value = facade.throttleAndRPMFrequency;
@@ -127,6 +156,8 @@ ConfigurationForm {
             dscBrakeYawLatgFrequency.value = facade.dscBrakeYawLatgFrequency;
             requestDelay.value = facade.delay;
             responseTimeout.value = facade.responseTimeoutMs;
+            usePhoneImu.checked = facade.usePhoneImu;
+            imuMountOrientation.currentIndex = facade.imuMountOrientation;
             if (facade.model) {
                 steeringRatio.value = Math.round(facade.model.steeringRatio * 10.0);
                 syncRackPreset(facade.model.steeringRatio);

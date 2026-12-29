@@ -76,6 +76,8 @@ Item {
         property alias bluetoothDelay: storeRoot.bluetoothDelay
         property alias responseTimeoutMs: facadeObject.responseTimeoutMs
         property alias steeringRatio: storeRoot.steeringRatio
+        property alias usePhoneImu: facadeObject.usePhoneImu
+        property alias imuMountOrientation: facadeObject.imuMountOrientation
     }
 
     SerialInterface {
