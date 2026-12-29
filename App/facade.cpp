@@ -134,6 +134,7 @@ void Facade::connected() {
 }
 
 void Facade::setDelay(int delay) {
+  delay = std::max(0, delay);
   if (m_delay == delay)
     return;
 

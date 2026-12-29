@@ -3,6 +3,8 @@ import QtCore
 import com.tomicooler.e46track 1.0
 
 Item {
+    id: storeRoot
+
     property alias wifi: wifi
     property alias infoDialog: infoDialog
     property alias model: facade.model
@@ -11,6 +13,11 @@ Item {
     property alias logger: facade.logger
     property alias latencyMs: facade.latency
     property alias facade: facade
+    property int wifiDelay: 0
+
+    Component.onCompleted: {
+        facade.setDelay(wifiDelay);
+    }
 
     InfoDialog {
         id: infoDialog
@@ -27,6 +34,10 @@ Item {
         onSendData: {
             wifi.sendData(data);
         }
+
+        onDelayChanged: {
+            storeRoot.wifiDelay = facade.delay;
+        }
     }
 
     Settings {
@@ -35,13 +46,14 @@ Item {
         property alias dscOffsetsFrequency: facade.dscOffsetsFrequency
         property alias dscSteeringAngleFrequency: facade.dscSteeringAngleFrequency
         property alias dscBrakeYawLatgFrequency: facade.dscBrakeYawLatgFrequency
+        property alias wifiDelay: storeRoot.wifiDelay
     }
 
     TCPInterface {
         id: wifi
 
         onConnected: {
-            facade.setDelay(0);
+            facade.setDelay(storeRoot.wifiDelay);
             facade.connected();
         }
 

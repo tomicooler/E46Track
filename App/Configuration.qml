@@ -9,6 +9,8 @@ ConfigurationForm {
     dscOffsetsFrequency.onValueChanged: facade.setDscOffsetsFrequency(dscOffsetsFrequency.value)
     dscSteeringAngleFrequency.onValueChanged: facade.setDscSteeringAngleFrequency(dscSteeringAngleFrequency.value)
     dscBrakeYawLatgFrequency.onValueChanged: facade.setDscBrakeYawLatgFrequency(dscBrakeYawLatgFrequency.value)
+    requestDelay.onValueChanged: facade.setDelay(requestDelay.value)
+    requestDelayLabel.text: qsTr("Request delay (%1 ms)").arg(facade.delay)
 
     Component.onCompleted: {
         throttleAndRPMFrequency.value = facade.throttleAndRPMFrequency;
@@ -16,5 +18,6 @@ ConfigurationForm {
         dscOffsetsFrequency.value = facade.dscOffsetsFrequency;
         dscSteeringAngleFrequency.value = facade.dscSteeringAngleFrequency;
         dscBrakeYawLatgFrequency.value = facade.dscBrakeYawLatgFrequency;
+        requestDelay.value = facade.delay;
     }
 }

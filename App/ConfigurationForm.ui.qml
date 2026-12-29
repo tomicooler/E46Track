@@ -10,6 +10,8 @@ Page {
     property alias dscOffsetsFrequency: dscOffsetsFrequency
     property alias speedFrequency: speedFrequency
     property alias throttleAndRPMFrequency: throttleAndRPMFrequency
+    property alias requestDelay: requestDelay
+    property alias requestDelayLabel: requestDelayLabel
     title: qsTr("Configuration")
 
     GridLayout {
@@ -78,6 +80,18 @@ Page {
             id: dscBrakeYawLatgFrequency
             from: 0
             to: 50
+            stepSize: 1
+        }
+
+        Label {
+            id: requestDelayLabel
+            text: qsTr("Request delay (ms)")
+        }
+
+        Slider {
+            id: requestDelay
+            from: 0
+            to: 100
             stepSize: 1
         }
     }

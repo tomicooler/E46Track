@@ -122,6 +122,22 @@ private slots:
     QCOMPARE(sendSpy.last().at(0).toByteArray(),
              QByteArray::fromHex("12050b130f"));
   }
+
+  void delayClampsNegativeAndNotifies() {
+    Facade facade;
+    QSignalSpy spy(&facade, &Facade::delayChanged);
+
+    facade.setDelay(10);
+    QCOMPARE(facade.delay(), 10);
+    QCOMPARE(spy.count(), 1);
+
+    facade.setDelay(10);
+    QCOMPARE(spy.count(), 1);
+
+    facade.setDelay(-25);
+    QCOMPARE(facade.delay(), 0);
+    QCOMPARE(spy.count(), 2);
+  }
 };
 
 QTEST_MAIN(TestFacade)
