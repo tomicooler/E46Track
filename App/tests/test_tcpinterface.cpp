@@ -53,6 +53,20 @@ private slots:
 
     QTRY_COMPARE_WITH_TIMEOUT(dataSpy.count(), 1, 2000);
     QCOMPARE(dataSpy.at(0).at(0).toByteArray(), response);
+
+    // Switching protocol to RawKline sends unframed payload
+    receivedOnServer.clear();
+    client.setProtocol(AdapterFramer::RawKline);
+    QCOMPARE(client.protocol(), static_cast<int>(AdapterFramer::RawKline));
+    client.sendData(payload);
+    QTRY_COMPARE_WITH_TIMEOUT(receivedOnServer, payload, 2000);
+
+    // Disconnect updates state and emits disconnected()
+    QSignalSpy disconnectedSpy(&client, &TCPInterface::disconnected);
+    QVERIFY(client.isConnected());
+    client.disconnectFromHost();
+    QTRY_COMPARE_WITH_TIMEOUT(disconnectedSpy.count(), 1, 2000);
+    QVERIFY(!client.isConnected());
   }
 };
 

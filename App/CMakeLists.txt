@@ -27,6 +27,7 @@ if(NOT ANDROID)
 endif()
 
 add_library(e46track_core STATIC
+  adapterframer.h
   tcpinterface.cpp
   tcpinterface.h
   ds2message.h

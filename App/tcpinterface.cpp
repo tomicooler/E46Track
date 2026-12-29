@@ -24,26 +24,38 @@ void TCPInterface::connectToHost(const QString &host, int port) {
   m_socket.connectToHost(host, port);
 }
 
+void TCPInterface::disconnectFromHost() {
+  if (m_socket.state() != QAbstractSocket::UnconnectedState) {
+    m_socket.disconnectFromHost();
+  }
+}
+
 bool TCPInterface::connecting() const {
   return m_socket.state() == QTcpSocket::ConnectingState;
+}
+
+bool TCPInterface::isConnected() const {
+  return m_socket.state() == QTcpSocket::ConnectedState;
 }
 
 bool TCPInterface::lowDelayEnabled() {
   return m_socket.socketOption(QAbstractSocket::LowDelayOption).toInt() == 1;
 }
 
+int TCPInterface::protocol() const { return static_cast<int>(m_protocol); }
+
+void TCPInterface::setProtocol(int protocol) {
+  const auto next = AdapterFramer::fromInt(protocol);
+  if (m_protocol == next)
+    return;
+
+  m_protocol = next;
+  emit protocolChanged(static_cast<int>(m_protocol));
+}
+
 void TCPInterface::sendData(const QByteArray &data) {
   if (m_socket.isOpen()) {
-    QByteArray framedData = QByteArray::fromHex("000212c02100003c00");
-    framedData += static_cast<quint8>(data.size());
-    framedData += data;
-    char checksum = 0;
-    for (char b : framedData) {
-      checksum += b;
-    }
-    framedData += checksum;
-
-    m_socket.write(framedData);
+    m_socket.write(AdapterFramer::frame(m_protocol, data));
     m_socket.flush();
   }
 }
@@ -56,6 +68,7 @@ void TCPInterface::handleError(QAbstractSocket::SocketError error) {
 
 void TCPInterface::handleStateChanged(QAbstractSocket::SocketState state) {
   emit connectingChanged(state == QAbstractSocket::ConnectingState);
+  emit isConnectedChanged(state == QAbstractSocket::ConnectedState);
 }
 
 void TCPInterface::handleConnected() {
@@ -67,6 +80,7 @@ void TCPInterface::handleConnected() {
 
 void TCPInterface::handleDisconnected() {
   qDebug() << "disconnected";
+  emit disconnected();
   emit displayDialog(tr("Wifi interface"), tr("Connection lost!"));
 }
 
