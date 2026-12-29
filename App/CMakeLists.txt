@@ -31,6 +31,7 @@ add_library(e46track_core STATIC
   adapterframer.h
   bluetoothinterface.cpp
   bluetoothinterface.h
+  slipangle.h
   tcpinterface.cpp
   tcpinterface.h
   ds2message.h

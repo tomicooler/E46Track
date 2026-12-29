@@ -3,6 +3,8 @@
 
 #include <QObject>
 
+#include "slipangle.h"
+
 class Model : public QObject {
 public:
   struct Data {
@@ -42,6 +44,9 @@ private:
   Q_PROPERTY(double rpm READ rpm WRITE setRpm NOTIFY rpmChanged)
   Q_PROPERTY(double yaw READ yaw WRITE setYaw NOTIFY yawChanged)
   Q_PROPERTY(double latg READ latg WRITE setLatg NOTIFY latgChanged)
+  Q_PROPERTY(double steeringRatio READ steeringRatio WRITE setSteeringRatio
+                 NOTIFY steeringRatioChanged)
+  Q_PROPERTY(double slipAngle READ slipAngle NOTIFY slipAngleChanged)
 
 public:
   explicit Model(QObject *parent = nullptr);
@@ -58,6 +63,8 @@ public:
   double rpm() const;
   double yaw() const;
   double latg() const;
+  double steeringRatio() const;
+  double slipAngle() const;
   Model::Data data() const;
 
 public slots:
@@ -73,6 +80,7 @@ public slots:
   void setRpm(double rpm);
   void setYaw(double yaw);
   void setLatg(double latg);
+  void setSteeringRatio(double steeringRatio);
   void setData(const Data &data);
 
 signals:
@@ -88,10 +96,16 @@ signals:
   void rpmChanged(double rpm);
   void yawChanged(double yaw);
   void latgChanged(double latg);
+  void steeringRatioChanged(double steeringRatio);
+  void slipAngleChanged(double slipAngle);
   void updated();
 
 private:
+  void updateSlipAngle();
+
   Data m_data;
+  double m_steeringRatio{SlipAngle::kDefaultSteeringRatio};
+  double m_slipAngle{0.0};
 };
 
 #endif // MODEL_H
