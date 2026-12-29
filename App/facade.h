@@ -74,7 +74,9 @@ public slots:
   void responseTimeout();
 
 private:
+  bool hasEnabledRequester() const;
   void chooseNextRequester();
+  void resumeIfIdle();
 
 private:
   std::shared_ptr<Model> m_model;

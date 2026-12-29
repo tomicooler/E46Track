@@ -97,6 +97,31 @@ private slots:
     facade.setSpeedFrequency(3);
     QCOMPARE(speedSpy.count(), 1);
   }
+
+  void allDisabledRequestersDoNotHangAndResumeWhenReenabled() {
+    Facade facade;
+    facade.setDelay(0);
+    facade.setThrottleAndRPMFrequency(0);
+    facade.setSpeedFrequency(0);
+    facade.setDscOffsetsFrequency(0);
+    facade.setDscSteeringAngleFrequency(0);
+    facade.setDscBrakeYawLatgFrequency(0);
+
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+    QSignalSpy updatedSpy(facade.model(), &Model::updated);
+
+    // Must not hang or emit spurious updates when all requesters are disabled
+    facade.connected();
+    QTest::qWait(150);
+    QCOMPARE(sendSpy.count(), 0);
+    QCOMPARE(updatedSpy.count(), 0);
+
+    // Re-enabling a requester while connected resumes polling
+    facade.setSpeedFrequency(1);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(),
+             QByteArray::fromHex("12050b130f"));
+  }
 };
 
 QTEST_MAIN(TestFacade)

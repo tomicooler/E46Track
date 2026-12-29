@@ -4,6 +4,8 @@
 #include <QDebug>
 #include <QTimer>
 
+#include <algorithm>
+
 namespace {
 
 static const inline QByteArray acknowledgement = QByteArray::fromHex("a0");
@@ -154,6 +156,7 @@ void Facade::setThrottleAndRPMFrequency(int throttleAndRPMFrequency) {
   m_throttleAndRPMFrequency = throttleAndRPMFrequency;
   requesters.at(0).setFrequency(m_throttleAndRPMFrequency);
   emit throttleAndRPMFrequencyChanged(m_throttleAndRPMFrequency);
+  resumeIfIdle();
 }
 
 void Facade::setSpeedFrequency(int speedFrequency) {
@@ -163,6 +166,7 @@ void Facade::setSpeedFrequency(int speedFrequency) {
   m_speedFrequency = speedFrequency;
   requesters.at(1).setFrequency(m_speedFrequency);
   emit speedFrequencyChanged(m_speedFrequency);
+  resumeIfIdle();
 }
 
 void Facade::setDscOffsetsFrequency(int dscOffsetsFrequency) {
@@ -172,6 +176,7 @@ void Facade::setDscOffsetsFrequency(int dscOffsetsFrequency) {
   m_dscOffsetsFrequency = dscOffsetsFrequency;
   requesters.at(2).setFrequency(m_dscOffsetsFrequency);
   emit dscOffsetsFrequencyChanged(m_dscOffsetsFrequency);
+  resumeIfIdle();
 }
 
 void Facade::setDscSteeringAngleFrequency(int dscSteeringAngleFrequency) {
@@ -181,6 +186,7 @@ void Facade::setDscSteeringAngleFrequency(int dscSteeringAngleFrequency) {
   m_dscSteeringAngleFrequency = dscSteeringAngleFrequency;
   requesters.at(3).setFrequency(m_dscSteeringAngleFrequency);
   emit dscSteeringAngleFrequencyChanged(m_dscSteeringAngleFrequency);
+  resumeIfIdle();
 }
 
 void Facade::setDscBrakeYawLatgFrequency(int dscBrakeYawLatgFrequency) {
@@ -190,6 +196,7 @@ void Facade::setDscBrakeYawLatgFrequency(int dscBrakeYawLatgFrequency) {
   m_dscBrakeYawLatgFrequency = dscBrakeYawLatgFrequency;
   requesters.at(4).setFrequency(m_dscBrakeYawLatgFrequency);
   emit dscBrakeYawLatgFrequencyChanged(m_dscBrakeYawLatgFrequency);
+  resumeIfIdle();
 }
 
 void Facade::responseTimeout() {
@@ -198,7 +205,18 @@ void Facade::responseTimeout() {
   sendRequest();
 }
 
+bool Facade::hasEnabledRequester() const {
+  return std::any_of(requesters.begin(), requesters.end(),
+                     [](const Requester &r) { return r.isEnabled(); });
+}
+
 void Facade::chooseNextRequester() {
+  if (!hasEnabledRequester()) {
+    index = requesters.size();
+    responeTimer.stop();
+    return;
+  }
+
   while (true) {
     ++index;
     if (index >= requesters.size()) {
@@ -208,5 +226,13 @@ void Facade::chooseNextRequester() {
 
     if (requesters.at(index).shouldRequest())
       break;
+  }
+}
+
+void Facade::resumeIfIdle() {
+  if (m_connected && index >= requesters.size() && hasEnabledRequester()) {
+    index = static_cast<size_t>(-1);
+    chooseNextRequester();
+    QTimer::singleShot(delay(), this, &Facade::sendRequest);
   }
 }
