@@ -1,6 +1,11 @@
 # Supported OBD Adapters & E46 Car Modifications
 
-E46Track communicates with the BMW E46 M3 (**MSS54 DME** + **MK60 DSC**) via **BMW DS2 / KWP-over-DS2** over the K-Line (`9600 baud, 8E1`). This document covers supported OBD adapters, how to configure them in the app, and optional E46 OBD2 port modifications (including PT-CAN).
+E46Track supports two telemetry modes for the BMW E46 M3 (**MSS54 DME** + **MK60 DSC**):
+
+- **K-Line mode** ([doc/k-line.md](k-line.md)) — BMW DS2 / KWP-over-DS2 at `9600 baud, 8E1` (no car wiring changes needed; reads all 7 channels including brake pressure, yaw rate, and lateral G).
+- **PT-CAN mode** ([doc/pt-can.md](pt-can.md)) — Passive 500 kbps PT-CAN monitoring via an **OBDLink LX / STN11xx** adapter (requires PT-CAN wired to OBD2 Pins 6 & 14; reads RPM, throttle, front wheel speeds, and steering angle at 50–100 Hz with 50 Hz CSV logging).
+
+This document covers supported adapters, app settings, and OBD2 pinout details.
 
 ---
 
@@ -8,11 +13,12 @@ E46Track communicates with the BMW E46 M3 (**MSS54 DME** + **MK60 DSC**) via **B
 
 | Adapter | Transport | Protocol Setting in App | Pin 7+8 Bridge | Platforms | Notes |
 |---|---|---|---|---|---|
-| **Deep OBD Bluetooth K+DCAN** *(Ulrich Holeschak `CanAdapterElm` firmware)* | Bluetooth (Classic SPP) | `Deep OBD (CanAdapterElm)` | Switchable (bridge for DME + DSC) | Android, Linux | **Recommended wireless option** — no need to disable mobile data; low jitter |
-| **WiFi K+DCAN Wireless Interface** *(e.g. eBay `catastefy`, `192.168.0.10:35000`)* | WiFi (TCP) | `Deep OBD / WiFi K+DCAN` | Permanently bridged | Android, Linux, RPi | Uses the exact same `CanAdapterElm` K-Line binary framing over TCP; disable mobile data on Android |
+| **OBDLink LX / MX+ / STN11xx** | Bluetooth (Classic SPP) or WiFi/USB | `PT-CAN (OBDLink / STN)` | N/A (Pins 6 & 14) | Android, Linux | **Recommended for PT-CAN (50–100 Hz)** — hardware `STFAP` pass filters + `STM` monitor mode (see [doc/pt-can.md](pt-can.md)) |
+| **Deep OBD Bluetooth K+DCAN** *(Ulrich Holeschak `CanAdapterElm` firmware)* | Bluetooth (Classic SPP) | `Deep OBD (CanAdapterElm)` | Switchable (bridge for DME + DSC) | Android, Linux | **Recommended wireless K-Line option** — no need to disable mobile data; low jitter |
+| **WiFi K+DCAN Wireless Interface** *(e.g. port `35000`, `192.168.0.10:35000`)* | WiFi (TCP) | `Deep OBD / WiFi K+DCAN` | Permanently bridged | Android, Linux, RPi | Uses the exact same `CanAdapterElm` K-Line binary framing over TCP; disable mobile data on Android |
 | **USB K+DCAN Cable** *(FTDI FT232RL/RQ)* | USB Serial (`9600 8E1`) | Raw K-Line (built-in) | Switchable (bridge for DME + DSC) | Linux, RPi | Set FTDI `latency_timer` to `1` ms (see `raspberry/latency_fixer.sh`) |
 | **Transparent BT/WiFi-to-UART K-Line Bridge** *(HC-05/ESP32 + L9637D, `ser2net`/`socat`)* | Bluetooth or WiFi | `Raw K-Line` | Depends on wiring | Android, Linux | Pass-through raw DS2 bytes (see [doc/raw-kline-bridge.md](raw-kline-bridge.md)) |
-| **Stock ELM327 Bluetooth/WiFi** | — | **Not supported** | — | — | Standard ELM327 firmware does not speak raw BMW DS2 (`9600 8E1`); must be PIC18F25K80 hardware reflashed with Ulrich Holeschak's `CanAdapterElm` firmware |
+| **Generic Stock ELM327 Clones** | — | **Not supported** | — | — | Lack raw BMW DS2 (`9600 8E1`) and lack STN `STFAP` hardware CAN filters (overflow on 500 kbps PT-CAN) |
 
 ---
 
@@ -86,13 +92,11 @@ On E46 M3, the 500 kbps powertrain CAN bus (**PT-CAN**, twisted pair behind the 
 
 - **Does it interfere with K-Line DS2 in E46Track?**
   - **No**, when using `Deep OBD (CanAdapterElm)` framing (`00 02 ...`) or a standard USB K-Line cable — K-Line runs on Pins 7 & 8 independently of Pins 6 & 14.
-- **Signals natively broadcast on E46 M3 PT-CAN at 50–100 Hz** *(planned for Phase 3 CAN telemetry)*:
+- **Signals decoded in PT-CAN mode** (see [doc/pt-can.md](pt-can.md) for formulas and STN setup):
   - `0x316` (DME1): **Engine RPM**
-  - `0x329` (DME2): **Throttle / pedal position**, coolant temp, brake/clutch switches
-  - `0x1F0` (MK60): **All 4 wheel speeds** (vehicle speed)
+  - `0x329` (DME2): **Throttle position**
+  - `0x1F0` (MK60): **Front wheel speed average** (FL + FR, unaffected by RWD rear wheelspin)
   - `0x1F5` (LWS / MK60): **Steering angle**
-  - `0x153` (MK60): Vehicle speed & binary brake light switch
-  - **Brake pressure & Yaw / Lateral G caveat:** Standard RWD E46 MK60 units (including M-Track coded and street CSL/ZCP MK60 firmware) do **not** natively broadcast brake pressure or yaw/lateral-G on PT-CAN (the Bosch yaw/lat-G sensor sits on MK60's private **DSC Sensor CAN2**, `0x130`/`0x131`/`0x132`). Only Continental Motorsport (`MK60R`) firmware or tapping the analog/sensor bus exposes them over CAN; on street MK60 units, polling `b8 29 f1 02 21 06 45` over K-Line (optionally alongside PT-CAN for ~20 Hz brake/yaw/lat-G + 50–100 Hz everything else) keeps all 7 telemetry channels without losing street DSC.
-- **Adapter note for passive PT-CAN sniffing**:
-  - Standard `CanAdapterElm` firmware on PIC18F25K80 is designed for **BMW diagnostic ISO-TP CAN (`0x6F1` -> `0x6xx`)** rather than passive raw CAN monitoring.
-  - Reading passive 50–100 Hz PT-CAN broadcasts in Phase 3 will either require a passive-CAN-capable adapter (e.g., `SLCAN` / `SocketCAN` / `STN11xx`/`ELM327 ATMA` / ESP32 CAN bridge) or a custom firmware mode on the PIC18F25K80 that forwards filtered passive CAN IDs (`0x316`, `0x329`, `0x1F0`, `0x1F5`, `0x1F8`, `0x1F3`).
+  - **Brake pressure & Yaw / Lateral G caveat:** Standard RWD E46 MK60 units (including M-Track coded and street CSL/ZCP MK60 firmware) do **not** natively broadcast brake pressure or yaw/lateral-G on PT-CAN (the Bosch yaw/lat-G sensor sits on MK60's private **DSC Sensor CAN2**). Use K-Line mode when you need brake/yaw/lat-G/slip-angle on a street MK60, or planned Hybrid PT-CAN + K-Line mode in the future.
+- **Adapter note**:
+  - Use an **OBDLink LX / MX+ / STN11xx** adapter (`PT-CAN (OBDLink / STN)`) for passive 50–100 Hz PT-CAN sniffing — stock `CanAdapterElm` firmware on Deep OBD adapters is built for BMW diagnostic ISO-TP CAN (`0x6F1` → `0x6xx`), not passive raw CAN monitoring.

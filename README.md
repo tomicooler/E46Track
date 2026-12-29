@@ -34,10 +34,11 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
 
 ## Documentation
 
-- [Supported OBD Adapters & E46 Car Modifications](doc/adapters.md) — Deep OBD Bluetooth (`CanAdapterElm`), WiFi K+DCAN, USB K+DCAN, Pin 7+8 switching, and PT-CAN OBD modifications.
+- [K-Line Implementation (DS2 / KWP-over-DS2)](doc/k-line.md) — 9600-baud wire-time breakdown, DME/DSC queries, extractors, and latency tuning.
+- [PT-CAN Implementation (500 kbps / OBDLink LX)](doc/pt-can.md) — OBD2 Pins 6 & 14 wiring, STN11xx hardware pass filters (`STFAP`/`STM`), E46 M3 CAN IDs, 50 Hz CSV pacing, and `TestServer --can`.
+- [Supported OBD Adapters & E46 Car Modifications](doc/adapters.md) — OBDLink LX, Deep OBD Bluetooth (`CanAdapterElm`), WiFi K+DCAN, USB K+DCAN, and Pin 7+8 switching.
 - [Raw K-Line Bridge How-To (`ser2net` / `socat`)](doc/raw-kline-bridge.md) — Sharing a USB K+DCAN cable over WiFi or building a transparent BT/WiFi-to-UART K-Line bridge.
 - [Development Environment & Google Play Release Guide](doc/setup-dev-env.md) — Setting up Qt 6 / Android from scratch, Docker Android builds, and building signed `.aab` bundles.
-- [Latency Analysis & Roadmap](doc/latency.md) — DS2 9600-baud wire-time breakdown, software optimizations, and CAN/Bluetooth roadmap.
 - [Raspberry Pi Deployment](raspberry/README.md) — Running E46Track on a Raspberry Pi with a USB K+DCAN cable.
 
 

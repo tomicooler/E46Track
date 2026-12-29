@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telemetry, logging, and video-frame replay application for the BMW E46 M3 (MSS54 DME + MK60 DSC) communicating via BMW DS2 / KWP-over-DS2 over K-Line (Deep OBD Bluetooth, WiFi K+DCAN TCP bridge, or USB K+DCAN cable).
+Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telemetry, logging, and video-frame replay application for the BMW E46 M3 (MSS54 DME + MK60 DSC) supporting both BMW DS2 / KWP-over-DS2 over K-Line (Deep OBD Bluetooth, WiFi K+DCAN TCP bridge, or USB K+DCAN cable) and 500 kbps PT-CAN monitoring via OBDLink / STN11xx adapters.
 
 ## Repository Layout
 
@@ -8,10 +8,12 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
   - `App/CMakeLists.txt` — CMake build definition using `qt_add_executable` (builds a shared library on Android and executable on desktop; `serialinterface.*` is added conditionally under `if(NOT ANDROID)`). Android package metadata (`QT_ANDROID_*`) is configured here.
   - `App/main.cpp` — Registers QML types under `com.tomicooler.e46track 1.0`, configures org/app metadata, loads `qrc:/main.qml`.
   - `App/ds2message.h` — `DS2Message` serializer and `DS2Parser` stream parser (supports 1-byte ECU DS2 frames for DME `0x12` and 3-byte header KWP-over-DS2 frames for DSC `b829f1` / `b8f129`, both with XOR checksum).
-  - `App/facade.{h,cpp}` — Polling state machine (`Facade`), interleaved DME/DSC requester list, configurable response timeout (default `500` ms), and configurable inter-request delay (`m_delay`).
+  - `App/canframe.h`, `App/e46candecoder.h` — `CanFrame` and `E46CanDecoder` decoding 500 kbps E46 M3 PT-CAN frames (`0x316` RPM, `0x329` throttle mapped to 0.75–3.94 V, `0x1F0` front-wheel speed average, `0x1F5` steering angle).
+  - `App/stncanprotocol.{h,cpp}` — STN11xx / STN21xx (OBDLink LX/MX+/SX/EX) AT/ST init handshake (`STFCP`/`STFAP`/`STM`), ASCII frame parser, and automatic `BUFFER FULL` recovery.
+  - `App/facade.{h,cpp}` — Telemetry controller (`Facade`) supporting both K-Line DS2 interleaved polling (with configurable response timeout & inter-request delay) and `PtCanStn` mode (live gauge updates + 50 Hz `Model::updated()` CSV pacing).
   - `App/requester.h` — `Requester` frequency scheduling and response length validation.
   - `App/extractors.h` — Byte extractors (`SignedTwoByteExtractor`, `SignedTwoStepByteExtractor`) and `ModelUpdater` subclasses (`Throttle`, `RPM`, `Speed`, `SteeringAngle`, `Brake`, `Yaw`, `LatG`).
-  - `App/adapterframer.h` — Outgoing adapter framing strategies (`RawKline` pass-through and `DeepObdKline` Ulrich Holeschak `CanAdapterElm` 10-byte K-Line binary telegram `000212c02100003c[len_hi][len_lo]` + payload + 8-bit sum checksum, used by both Deep OBD Bluetooth and WiFi K+DCAN `:35000` dongles).
+  - `App/adapterframer.h` — Outgoing adapter framing strategies (`RawKline` pass-through, `DeepObdKline` Ulrich Holeschak `CanAdapterElm` 10-byte K-Line binary telegram `000212c02100003c[len_hi][len_lo]` + payload + 8-bit sum checksum, and `StnPtCan` raw ASCII pass-through).
   - `App/bluetoothinterface.{h,cpp}` — Classic Bluetooth SPP (`Qt6::Bluetooth` `QBluetoothSocket` RFCOMM) transport with device discovery, `QBluetoothPermission` runtime checks, and selectable `AdapterFramer` protocol (defaults to `DeepObdKline`).
   - `App/serialinterface.{h,cpp}` — `QSerialPort` transport (9600 baud, 8E1: 8 data bits, even parity, 1 stop bit). Compiled on non-Android targets only.
   - `App/tcpinterface.{h,cpp}` — `QTcpSocket` transport for WiFi K+DCAN adapters (port 35000) with `TCP_NODELAY` (`LowDelayOption`) and selectable `AdapterFramer` protocol (defaults to `DeepObdKline`).
@@ -24,12 +26,12 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
   - `App/+android/` — QML file-selector overrides (`Store.qml`, `SerialPort.qml`) that hide serial support on Android.
   - `App/android/` — Minimal Qt 6 Android overlay (`AndroidManifest.xml` + `res/drawable-*/icon.png`). Gradle files and `libs.xml` are generated automatically by Qt 6's `androiddeployqt` from the active Qt 6 Android kit; do not commit obsolete Gradle wrappers unless adding custom Java/Kotlin dependencies.
   - `App/.clang-format` — C++ and JS/QML formatting configuration.
-- `TestServer/` — Standalone Qt 6 TCP mock server listening on port `35000`. Strips the WiFi K+DCAN framing header and replies with captured sample hex responses for all 5 ECU requests.
+- `TestServer/` — Standalone Qt 6 TCP mock server listening on port `35000` (default: K-Line DS2 with `CanAdapterElm` framing; `--can`: STN11xx/OBDLink LX 500 kbps E46 PT-CAN simulator).
 - `raspberry/` — Raspberry Pi (Arch Linux ARM) deployment assets:
   - `webapp/main.go` — Go launcher web server on `:5000` serving `static/` and `~/Downloads` at `/downloads/`.
   - `e46track.service`, `e46launcher.service`, `bbpi.service`, `bbpi.socket` — systemd units (note: `qt5-webglplugin` was removed in Qt 6; update Raspberry Pi display strategy if reviving Pi deployment on Qt 6).
   - `42-latency-ttyUSB0.rules`, `latency_fixer.sh` — udev rule setting FTDI USB serial `latency_timer` to `1` ms.
-- `doc/` — Reverse-engineering notes, calibration charts, screenshots, `doc/adapters.md` (supported OBD adapters, `CanAdapterElm` protocol, and E46 OBD2/PT-CAN modifications), `doc/raw-kline-bridge.md` (`ser2net` / `socat` USB-to-WiFi & DIY UART bridge how-to), `doc/latency.md` (DS2 protocol speed limits, software optimizations, and roadmap), and `doc/setup-dev-env.md` (from-zero dev setup and signed Google Play `.aab` release workflow).
+- `doc/` — Reverse-engineering notes, calibration charts, screenshots, `doc/k-line.md` (DS2 / KWP-over-DS2 architecture, wire limits, queries, and tuning), `doc/pt-can.md` (500 kbps PT-CAN via OBDLink/STN, CAN IDs, 50 Hz pacing, and `TestServer --can`), `doc/adapters.md` (supported OBD adapters and E46 OBD2/PT-CAN modifications), `doc/raw-kline-bridge.md` (`ser2net` / `socat` USB-to-WiFi & DIY UART bridge how-to), and `doc/setup-dev-env.md` (from-zero dev setup and signed Google Play `.aab` release workflow).
 - `docker/` — Reproducible Android build container (`docker/android.Dockerfile` + `docker/build-android.sh`) bundling JDK 17, Android SDK 36, NDK r28+, and matching Qt 6 host + Android ABIs.
 
 ## Build & Run
@@ -53,9 +55,10 @@ cmake --build build-App -j$(nproc)
 ```bash
 cmake -S TestServer -B build-TestServer
 cmake --build build-TestServer -j$(nproc)
-./build-TestServer/TestServer
+./build-TestServer/TestServer        # K-Line DS2 mode on :35000
+./build-TestServer/TestServer --can  # STN/OBDLink PT-CAN mode on :35000
 ```
-To test end-to-end without a car, start `TestServer` and connect via **WiFi** in `App` to `127.0.0.1` port `35000`.
+To test end-to-end without a car, start `TestServer` (optionally with `--can`) and connect via **WiFi** in `App` to `127.0.0.1` port `35000` with the matching protocol (`Deep OBD / WiFi K+DCAN` or `PT-CAN (OBDLink / STN)`).
 
 ### Raspberry Pi Launcher (`raspberry/webapp`)
 ```bash
@@ -75,8 +78,8 @@ go run main.go
     - `b8 29 f1 03 22 01 f5 b5` -> 17-byte response (Steering angle, default freq `1`)
     - `b8 29 f1 02 21 06 45` -> 20-byte response (Brake pressure, Yaw rate, Lat G, default freq `1`)
 - **Inter-request delay**: Configured in `App/Store.qml` / `App/Configuration.qml` and persisted via `Settings` (default `10` ms for `SerialInterface`, `0` ms for `TCPInterface` and `BluetoothInterface`).
-- **E46 OBD2 Pinout**: DME (`0x12`) is on OBD2 **Pin 7** and DSC MK60 (`0x29`) is on **Pin 8**; standard single K+DCAN cables bridge Pins 7 and 8 together.
-- See `doc/latency.md` for full wire-time analysis, optimization backlog, and Bluetooth OBD roadmap.
+- **E46 OBD2 Pinout**: DME (`0x12`) is on OBD2 **Pin 7** and DSC MK60 (`0x29`) is on **Pin 8**; standard single K+DCAN cables bridge Pins 7 and 8 together. Optional PT-CAN mod routes 500 kbps PT-CAN High/Low to **Pins 6 & 14** (see `doc/pt-can.md`).
+- See `doc/k-line.md` and `doc/pt-can.md` for detailed protocol specs and architecture.
 
 ## Conventions & Caveats
 
