@@ -68,9 +68,17 @@ void ArcPedalItem::setIndicatorColor(const QColor &color) {
 }
 
 void ArcPedalItem::paint(QPainter *painter) {
-  const QRectF bounds = boundingRect();
+  paintArc(painter, boundingRect(), m_position, m_startAngle, m_spanAngle,
+           m_strokeWidth, m_backgroundColor, m_indicatorColor);
+}
+
+void ArcPedalItem::paintArc(QPainter *painter, const QRectF &bounds,
+                            double position, double startAngle,
+                            double spanAngle, double strokeWidth,
+                            const QColor &backgroundColor,
+                            const QColor &indicatorColor) {
   const double size = std::min(bounds.width(), bounds.height());
-  if (size < 16.0 || std::abs(m_spanAngle) < 0.1) {
+  if (size < 16.0 || std::abs(spanAngle) < 0.1) {
     return;
   }
 
@@ -78,7 +86,7 @@ void ArcPedalItem::paint(QPainter *painter) {
   painter->setRenderHint(QPainter::Antialiasing, true);
 
   const double stroke =
-      m_strokeWidth > 0.0 ? m_strokeWidth : std::clamp(size * 0.075, 4.0, 14.0);
+      strokeWidth > 0.0 ? strokeWidth : std::clamp(size * 0.075, 4.0, 14.0);
   const double half = stroke * 0.5 + 1.0;
   const QPointF center = bounds.center();
   const double radius = size * 0.5 - half;
@@ -88,18 +96,19 @@ void ArcPedalItem::paint(QPainter *painter) {
   painter->setBrush(Qt::NoBrush);
 
   // Track background arc
-  painter->setPen(QPen(m_backgroundColor, stroke, Qt::SolidLine, Qt::RoundCap,
+  painter->setPen(QPen(backgroundColor, stroke, Qt::SolidLine, Qt::RoundCap,
                        Qt::RoundJoin));
-  painter->drawArc(arcRect, static_cast<int>(std::lround(m_startAngle * 16.0)),
-                   static_cast<int>(std::lround(m_spanAngle * 16.0)));
+  painter->drawArc(arcRect, static_cast<int>(std::lround(startAngle * 16.0)),
+                   static_cast<int>(std::lround(spanAngle * 16.0)));
 
   // Active filled arc
-  if (m_position > 0.002) {
-    painter->setPen(QPen(m_indicatorColor, stroke, Qt::SolidLine, Qt::RoundCap,
+  const double clampedPos = std::clamp(position, 0.0, 1.0);
+  if (clampedPos > 0.002) {
+    painter->setPen(QPen(indicatorColor, stroke, Qt::SolidLine, Qt::RoundCap,
                          Qt::RoundJoin));
     painter->drawArc(
-        arcRect, static_cast<int>(std::lround(m_startAngle * 16.0)),
-        static_cast<int>(std::lround(m_spanAngle * m_position * 16.0)));
+        arcRect, static_cast<int>(std::lround(startAngle * 16.0)),
+        static_cast<int>(std::lround(spanAngle * clampedPos * 16.0)));
   }
 
   painter->restore();

@@ -5,7 +5,7 @@
 #include <QQuickPaintedItem>
 
 // Curved half-circle pedal indicator (Brake on left, Throttle on right)
-// rendered synchronously via QPainter so live updates and 60 fps Replay video
+// rendered synchronously via QPainter so live updates and 30 fps Replay video
 // exports stay crisp and frame-accurate.
 class ArcPedalItem : public QQuickPaintedItem {
   Q_OBJECT
@@ -40,6 +40,11 @@ public:
   void setIndicatorColor(const QColor &color);
 
   void paint(QPainter *painter) override;
+
+  static void paintArc(QPainter *painter, const QRectF &bounds, double position,
+                       double startAngle, double spanAngle, double strokeWidth,
+                       const QColor &backgroundColor,
+                       const QColor &indicatorColor);
 
 signals:
   void valueChanged();

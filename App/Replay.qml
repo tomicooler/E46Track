@@ -70,7 +70,9 @@ ReplayForm {
                 wrapMode: Label.Wrap
                 text: exportDoneDialog.canShare
                     ? qsTr("Saved uncompressed ZIP archive to:\n%1").arg(exportDoneDialog.exportedPath)
-                    : qsTr("Exported frames to:\n%1").arg(exportDoneDialog.exportedPath)
+                    : (exportDoneDialog.exportedPath.endsWith(".webm")
+                        ? qsTr("Exported transparent WebM video to:\n%1").arg(exportDoneDialog.exportedPath)
+                        : qsTr("Exported frames to:\n%1").arg(exportDoneDialog.exportedPath))
             }
 
             RowLayout {
@@ -121,18 +123,6 @@ ReplayForm {
         Component.onCompleted: {
             replaymodel.model.setSteeringRatio(steeringRatio);
             replaymodel.setChartWindowSeconds(chartWindowSeconds);
-        }
-
-        onExportFrameRequested: {
-            if (!replaymodel.exporting) {
-                return;
-            }
-            dashboard.grabToImage(function(result) {
-                if (!replaymodel.exporting) {
-                    return;
-                }
-                replaymodel.exportFrame(result.image);
-            });
         }
 
         onExportFinished: function(exportedPath, canShare) {
@@ -205,13 +195,19 @@ ReplayForm {
     exportButton.ToolTip.text: replaymodel.exporting
         ? qsTr("Cancel export")
         : (replaymodel.bundleExportAsZip
-            ? qsTr("Export selected range as 60 fps transparent PNGs + input.txt / ffmpeg.sh (WebM) in an uncompressed ZIP in Downloads/E46Track")
-            : qsTr("Export selected range as 60 fps transparent PNGs + input.txt / ffmpeg.sh (WebM) to Downloads"))
+            ? qsTr("Export selected range as 30 fps transparent PNGs + input.txt / ffmpeg.sh (WebM) in an uncompressed ZIP in Downloads/E46Track")
+            : (replaymodel.ffmpegAvailable
+                ? qsTr("Export selected range directly to a transparent 30 fps WebM video in Downloads via ffmpeg")
+                : qsTr("Export selected range as 30 fps transparent PNGs + input.txt / ffmpeg.sh (WebM) to Downloads")))
     exportButton.onClicked: {
         if (replaymodel.exporting) {
             replaymodel.cancelExport();
         } else {
-            replaymodel.startExport();
+            replaymodel.startExport(
+                Math.round(dashboard.width),
+                Math.round(dashboard.height),
+                chartToggle.checked,
+                useHorizontalLayout);
         }
     }
 
@@ -219,10 +215,7 @@ ReplayForm {
     shareButton.onClicked: replaymodel.shareLastExport()
 
     exportProgressBar.value: replaymodel.exportProgress
-    exportProgressLabel.text: qsTr("Exporting %1 / %2 (%3%)")
-        .arg(replaymodel.exportCurrentFrame)
-        .arg(replaymodel.exportTotalFrames)
-        .arg(Math.round(replaymodel.exportProgress * 100))
+    exportProgressLabel.text: replaymodel.exportStatusText
 
     dashboard.kmphDisabled: !replaymodel.hasSpeed
     dashboard.hideSpeedWhenDisabled: replaymodel.exporting

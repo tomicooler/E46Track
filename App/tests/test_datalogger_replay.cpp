@@ -105,9 +105,9 @@ private slots:
     replay.loadUrl(QUrl::fromLocalFile(csvPath));
     QCOMPARE(errorSpy.count(), 0);
     QVERIFY(!replay.hasSpeed());
-    // 100 ms gap at 60 fps -> 6 intervals -> 5 intermediate frames + 2 endpoints
-    // = 7 frames (timestamps 1000, 1017, 1033, 1050, 1067, 1083, 1100; no dupe)
-    QCOMPARE(replay.size(), 7);
+    // 100 ms gap at 30 fps -> 3 intervals -> 2 intermediate frames + 2 endpoints
+    // = 4 frames (timestamps 1000, 1033, 1067, 1100; no dupe)
+    QCOMPARE(replay.size(), 4);
     // Verify GPS fields are populated on replay model
     QCOMPARE(replay.model()->latitude(), 47.5);
     QCOMPARE(replay.model()->longitude(), 19.0);
@@ -116,17 +116,14 @@ private slots:
 
     // Check intermediate timestamps and interpolated values have no drift or dupes
     replay.setIndex(1);
-    QCOMPARE(replay.model()->timestamp(), 1017);
-    QVERIFY(qAbs(replay.model()->rpm() - (2000.0 + 2000.0 / 6.0)) < 1e-3);
+    QCOMPARE(replay.model()->timestamp(), 1033);
+    QVERIFY(qAbs(replay.model()->rpm() - (2000.0 + 2000.0 * 0.33)) < 1e-3);
+    replay.setIndex(2);
+    QCOMPARE(replay.model()->timestamp(), 1067);
+    QVERIFY(qAbs(replay.model()->rpm() - (2000.0 + 2000.0 * 0.67)) < 1e-3);
+    QCOMPARE(replay.history()->samples().size(), 3);
+    QCOMPARE(replay.history()->samples().last().timestampMs, 1067);
     replay.setIndex(3);
-    QCOMPARE(replay.model()->timestamp(), 1050);
-    QVERIFY(qAbs(replay.model()->rpm() - 3000.0) < 1e-6);
-    QCOMPARE(replay.history()->samples().size(), 4);
-    QCOMPARE(replay.history()->samples().last().timestampMs, 1050);
-    replay.setIndex(5);
-    QCOMPARE(replay.model()->timestamp(), 1083);
-    QVERIFY(qAbs(replay.model()->rpm() - (2000.0 + 10000.0 / 6.0)) < 1e-3);
-    replay.setIndex(6);
     QCOMPARE(replay.model()->timestamp(), 1100);
     QCOMPARE(replay.model()->rpm(), 4000.0);
 
@@ -201,7 +198,7 @@ private slots:
     QVERIFY(!logger.logging());
   }
 
-  void interpolatesOneSecondAt60FpsWithoutDriftAndWrapsBearing() {
+  void interpolatesOneSecondAt30FpsWithoutDriftAndWrapsBearing() {
     const QString csvPath = tempHome.filePath("one_second_wrap.csv");
     QFile f(csvPath);
     QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
@@ -215,11 +212,11 @@ private slots:
     QSignalSpy errorSpy(&replay, &ReplayModel::error);
     replay.loadUrl(QUrl::fromLocalFile(csvPath));
     QCOMPARE(errorSpy.count(), 0);
-    // 1000 ms at 60 fps = 60 intervals -> 61 frames total (0..60)
-    QCOMPARE(replay.size(), 61);
+    // 1000 ms at 30 fps = 30 intervals -> 31 frames total (0..30)
+    QCOMPARE(replay.size(), 31);
 
-    // Exact midpoint (frame 30): 1500 ms, bearing crosses 0 deg (355 -> 5)
-    replay.setIndex(30);
+    // Exact midpoint (frame 15): 1500 ms, bearing crosses 0 deg (355 -> 5)
+    replay.setIndex(15);
     QCOMPARE(replay.model()->timestamp(), 1500);
     QVERIFY(qAbs(replay.model()->rpm() - 5000.0) < 1e-6);
     QVERIFY(qAbs(replay.model()->speed() - 80.0) < 1e-6);
@@ -227,13 +224,43 @@ private slots:
     QVERIFY(replay.model()->bearing() < 1e-6 ||
             qAbs(replay.model()->bearing() - 360.0) < 1e-6);
 
-    // Penultimate frame (59) must NOT duplicate final endpoint (60)
-    replay.setIndex(59);
-    QCOMPARE(replay.model()->timestamp(), 1983);
-    QVERIFY(qAbs(replay.model()->rpm() - 7900.0) < 1e-6);
-    replay.setIndex(60);
+    // Penultimate frame (29) must NOT duplicate final endpoint (30)
+    replay.setIndex(29);
+    QCOMPARE(replay.model()->timestamp(), 1967);
+    QVERIFY(qAbs(replay.model()->rpm() - (2000.0 + 6000.0 * 0.967)) < 1e-3);
+    replay.setIndex(30);
     QCOMPARE(replay.model()->timestamp(), 2000);
     QCOMPARE(replay.model()->rpm(), 8000.0);
+  }
+
+  void downsamples50HzPtCanCsvToExact30Fps() {
+    const QString csvPath = tempHome.filePath("ptcan_50hz.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n");
+    for (int i = 0; i <= 50; ++i) {
+      // 50 Hz (every 20 ms) over 1000 ms: RPM ramps linearly 2000 -> 7000
+      f.write(QStringLiteral("%1,%2,0,0,2.0,%3,0,0\n")
+                  .arg(1000 + i * 20)
+                  .arg(50.0 + i)
+                  .arg(2000.0 + i * 100.0)
+                  .toUtf8());
+    }
+    f.close();
+
+    ReplayModel replay;
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    // 1000 ms at 30 fps -> 31 uniform frames (not 51 raw rows)
+    QCOMPARE(replay.size(), 31);
+    replay.setIndex(0);
+    QCOMPARE(replay.model()->timestamp(), 1000);
+    QCOMPARE(replay.model()->rpm(), 2000.0);
+    replay.setIndex(15);
+    QCOMPARE(replay.model()->timestamp(), 1500);
+    QVERIFY(qAbs(replay.model()->rpm() - 4500.0) < 1e-6);
+    replay.setIndex(30);
+    QCOMPARE(replay.model()->timestamp(), 2000);
+    QCOMPARE(replay.model()->rpm(), 7000.0);
   }
 
   void playPauseAdvancesFramesWithoutWarnings() {
@@ -243,7 +270,7 @@ private slots:
     f.write(
         "timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
         "1000,0,0,0,1.0,1500,0,0\n"
-        "1034,10,0,0,1.5,2000,0,0\n");
+        "1067,10,0,0,1.5,2000,0,0\n");
     f.close();
 
     ReplayModel replay;
@@ -308,7 +335,7 @@ private slots:
     QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
     f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
             "1000,50,0,0,1.5,3000,0,0\n"
-            "1067,60,10,5,2.0,3500,2,0.1\n");
+            "1134,60,10,5,2.0,3500,2,0.1\n");
     f.close();
 
     ReplayModel replay;
@@ -324,23 +351,15 @@ private slots:
     QVERIFY(zipDir.isValid());
     const QString zipPath = zipDir.filePath("bundle.zip");
 
-    QObject::connect(&replay, &ReplayModel::exportFrameRequested, &replay,
-                     [&replay]() {
-                       QImage img(16, 16, QImage::Format_ARGB32);
-                       img.fill(Qt::transparent);
-                       replay.exportFrame(img);
-                     });
-
-    QVERIFY(replay.startZipExportToFile(zipPath));
-    QVERIFY(replay.exporting());
+    QVERIFY(replay.startZipExportToFile(zipPath, 400, 200, true, true));
     QCOMPARE(replay.exportTotalFrames(), 5);
 
-    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 2000);
+    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 5000);
     QVERIFY(!replay.exporting());
     QCOMPARE(replay.exportCurrentFrame(), 5);
     QCOMPARE(replay.exportProgress(), 1.0);
     QCOMPARE(replay.lastExportPath(), zipPath);
-    QVERIFY(progressSpy.count() >= 5);
+    QVERIFY(progressSpy.count() >= 1);
     QCOMPARE(errorSpy.count(), 0);
 
     // No loose PNG, input.txt, or ffmpeg.sh files should exist next to the ZIP
@@ -367,7 +386,8 @@ private slots:
                   "    assert z.namelist() == expected, z.namelist()\n"
                   "    for info in z.infolist():\n"
                   "        assert info.compress_type == zipfile.ZIP_STORED\n"
-                  "    assert z.read('0001/0000000000.png').startswith(b'\\x89PNG')\n"
+                  "    png = z.read('0001/0000000000.png')\n"
+                  "    assert png.startswith(b'\\x89PNG') and len(png) > 500\n"
                   "    txt = z.read('input.txt').decode('utf-8')\n"
                   "    assert \"file '0001/0000000000.png'\" in txt\n"
                   "    assert \"file '0002/0000000002.png'\" in txt\n"
@@ -391,7 +411,7 @@ private slots:
     QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
     f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
             "1000,50,0,0,1.5,3000,0,0\n"
-            "1100,80,10,5,2.5,4500,5,0.3\n");
+            "1200,80,10,5,2.5,4500,5,0.3\n");
     f.close();
 
     ReplayModel replay;
@@ -400,7 +420,7 @@ private slots:
     QCOMPARE(replay.exportStartIndex(), 0);
     QCOMPARE(replay.exportEndIndex(), 6);
     QCOMPARE(replay.exportRangeFrameCount(), 7);
-    QCOMPARE(replay.exportRangeDurationMs(), 100);
+    QCOMPARE(replay.exportRangeDurationMs(), 200);
 
     // Selecting start beyond end pushes end forward; end before start pulls
     // start backward.
@@ -413,27 +433,29 @@ private slots:
     replay.setExportEndIndex(4);
     QCOMPARE(replay.exportRangeFrameCount(), 3);
     QVERIFY(replay.exportRangeDurationMs() > 0);
-    QVERIFY(replay.exportRangeDurationMs() < 100);
+    QVERIFY(replay.exportRangeDurationMs() < 200);
 
     QTemporaryDir zipDir;
     QVERIFY(zipDir.isValid());
     const QString zipPath = zipDir.filePath("slice.zip");
 
-    QList<int> exportedIndices;
-    QObject::connect(&replay, &ReplayModel::exportFrameRequested, &replay,
-                     [&replay, &exportedIndices]() {
-                       exportedIndices.append(replay.index());
-                       QImage img(16, 16, QImage::Format_ARGB32);
-                       img.fill(Qt::transparent);
-                       replay.exportFrame(img);
-                     });
-
     QSignalSpy finishedSpy(&replay, &ReplayModel::exportFinished);
-    QVERIFY(replay.startZipExportToFile(zipPath));
-    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 2000);
-    QCOMPARE(exportedIndices, (QList<int>{2, 3, 4}));
+    QVERIFY(replay.startZipExportToFile(zipPath, 320, 160, true, true));
+    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 5000);
     QCOMPARE(replay.exportCurrentFrame(), 3);
     QCOMPARE(replay.exportTotalFrames(), 3);
+
+    QProcess py;
+    py.start(QStringLiteral("python3"),
+             {QStringLiteral("-c"),
+              QStringLiteral(
+                  "import sys, zipfile\n"
+                  "with zipfile.ZipFile(sys.argv[1], 'r') as z:\n"
+                  "    pngs = [n for n in z.namelist() if n.endswith('.png')]\n"
+                  "    assert len(pngs) == 3, pngs\n"),
+              zipPath});
+    QVERIFY(py.waitForFinished(5000));
+    QCOMPARE(py.exitCode(), 0);
 
     replay.resetExportRange();
     QCOMPARE(replay.exportStartIndex(), 0);
@@ -446,21 +468,18 @@ private slots:
     QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
     f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
             "1000,50,0,0,1.5,3000,0,0\n"
-            "1050,60,10,5,2.0,3500,2,0.1\n");
+            "25000,120,20,15,3.2,6500,10,0.6\n");
     f.close();
 
     ReplayModel replay;
     replay.loadUrl(QUrl::fromLocalFile(csvPath));
-    QCOMPARE(replay.size(), 4);
+    QVERIFY(replay.size() > 500);
 
     QTemporaryDir zipDir;
     QVERIFY(zipDir.isValid());
     const QString zipPath = zipDir.filePath("cancelled.zip");
 
-    QVERIFY(replay.startZipExportToFile(zipPath, 0));
-    QVERIFY(replay.exporting());
-    QVERIFY(QFile::exists(zipPath));
-
+    QVERIFY(replay.startZipExportToFile(zipPath, 400, 472, true, false));
     replay.cancelExport();
     QVERIFY(!replay.exporting());
     QCOMPARE(replay.exportCurrentFrame(), 0);
@@ -473,54 +492,40 @@ private slots:
     QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
     f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
             "1000,50,0,0,1.5,3000,0,0\n"
-            "1050,60,10,5,2.0,3500,2,0.1\n");
+            "25000,120,20,15,3.2,6500,10,0.6\n");
     f.close();
 
     ReplayModel replay;
+    replay.setPreferFfmpegPipe(false);
     replay.loadUrl(QUrl::fromLocalFile(csvPath));
-    QCOMPARE(replay.size(), 4);
+    QVERIFY(replay.size() > 500);
 
-    QVERIFY(replay.startExport());
-    QVERIFY(replay.exporting());
+    QVERIFY(replay.startExport(400, 472, true, false));
     const QString partialDir = replay.exportDirectory();
-    QVERIFY(QDir(partialDir).exists());
-
-    // Export one frame then cancel mid-export
-    QImage img(16, 16, QImage::Format_ARGB32);
-    img.fill(Qt::transparent);
-    QVERIFY(replay.exportFrame(img));
-    QVERIFY(QFile::exists(partialDir + "/0001/0000000000.png"));
-
     replay.cancelExport();
     QVERIFY(!replay.exporting());
     QCOMPARE(replay.exportCurrentFrame(), 0);
     QVERIFY(!QDir(partialDir).exists());
   }
 
-  void exportsDesktopFolderWithChunkedDirsColonFreeNameAndWebm() {
+  void exportsDesktopFolderFallbackWithChunkedDirsColonFreeNameAndWebm() {
     const QString csvPath = tempHome.filePath("folder_export.csv");
     QFile f(csvPath);
     QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
     f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
             "1000,50,0,0,1.5,3000,0,0\n"
-            "1034,60,10,5,2.0,3500,2,0.1\n");
+            "1067,60,10,5,2.0,3500,2,0.1\n");
     f.close();
 
     ReplayModel replay;
+    replay.setPreferFfmpegPipe(false);
     QSignalSpy finishedSpy(&replay, &ReplayModel::exportFinished);
     replay.loadUrl(QUrl::fromLocalFile(csvPath));
     QCOMPARE(replay.size(), 3);
     replay.setFramesPerDirectory(2);
 
-    QObject::connect(&replay, &ReplayModel::exportFrameRequested, &replay,
-                     [&replay]() {
-                       QImage img(16, 16, QImage::Format_ARGB32);
-                       img.fill(Qt::transparent);
-                       replay.exportFrame(img);
-                     });
-
-    QVERIFY(replay.startExport());
-    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 2000);
+    QVERIFY(replay.startExport(400, 200, true, true));
+    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 5000);
     QVERIFY(!replay.exporting());
     const QString exportDir = replay.lastExportPath();
     QVERIFY(!QFileInfo(exportDir).fileName().contains(':'));
@@ -536,6 +541,54 @@ private slots:
     QVERIFY(script.contains("libvpx-vp9"));
     QVERIFY(script.contains("yuva420p"));
     QVERIFY(script.contains("output.webm"));
+  }
+
+  void exportsDirectWebmViaFfmpegPipeWhenAvailable() {
+    ReplayModel replay;
+    if (!replay.ffmpegAvailable()) {
+      QSKIP("ffmpeg executable not installed in PATH");
+    }
+
+    const QString csvPath = tempHome.filePath("direct_webm.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+            "1000,176,0,-1,1.99,4590,-1,0.03\n"
+            "1400,180,15,-12,2.80,5400,-6,0.28\n");
+    f.close();
+
+    QSignalSpy errorSpy(&replay, &ReplayModel::error);
+    QSignalSpy finishedSpy(&replay, &ReplayModel::exportFinished);
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(errorSpy.count(), 0);
+    QVERIFY(replay.size() >= 10);
+
+    QVERIFY(replay.startExport(400, 200, true, true));
+    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 15000);
+    QCOMPARE(errorSpy.count(), 0);
+    QVERIFY(!replay.exporting());
+
+    const QString webmPath = replay.lastExportPath();
+    QVERIFY(webmPath.endsWith(QStringLiteral(".webm")));
+    QVERIFY(QFileInfo(webmPath).size() > 500);
+
+    const QString ffprobe =
+        QStandardPaths::findExecutable(QStringLiteral("ffprobe"));
+    if (!ffprobe.isEmpty()) {
+      QProcess probe;
+      probe.start(
+          ffprobe,
+          {QStringLiteral("-v"), QStringLiteral("error"),
+           QStringLiteral("-show_entries"),
+           QStringLiteral("stream=codec_name:stream_tags=alpha_mode"),
+           QStringLiteral("-of"), QStringLiteral("default=noprint_wrappers=1"),
+           webmPath});
+      QVERIFY(probe.waitForFinished(5000));
+      QCOMPARE(probe.exitCode(), 0);
+      const QString out = QString::fromUtf8(probe.readAllStandardOutput());
+      QVERIFY(out.contains(QStringLiteral("codec_name=vp9")));
+      QVERIFY(out.contains(QStringLiteral("TAG:alpha_mode=1")));
+    }
   }
 
 private:

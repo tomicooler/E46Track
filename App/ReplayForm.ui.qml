@@ -67,7 +67,7 @@ Page {
             hoverEnabled: true
             enabled: !page.exporting
             ToolTip.visible: hovered
-            ToolTip.text: qsTr("Scrub through interpolated 60 fps replay frames")
+            ToolTip.text: qsTr("Scrub through interpolated 30 fps replay frames")
         }
 
         RowLayout {
@@ -229,7 +229,7 @@ Page {
                 icon.source: checked ? "qrc:/icons/pause-black-48dp.svg" : "qrc:/icons/play_arrow-black-48dp.svg"
                 checkable: true
                 ToolTip.visible: hovered
-                ToolTip.text: checked ? qsTr("Pause replay") : qsTr("Play telemetry replay at 60 fps")
+                ToolTip.text: checked ? qsTr("Pause replay") : qsTr("Play telemetry replay at 30 fps")
             }
 
             ToolButton {
@@ -296,7 +296,7 @@ Page {
             id: dashboard
             width: 400
             height: width
-            color: page.exporting ? "transparent" : Material.backgroundColor
+            color: Material.backgroundColor
         }
     }
 }

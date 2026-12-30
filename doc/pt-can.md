@@ -74,7 +74,7 @@ All multi-byte values on E46 M3 PT-CAN are **little-endian (Intel)** unless note
 ## 5. 50 Hz CSV Pacing, GPS Speed Precedence & Dashboard Widgets (`App/facade.cpp`)
 
 - **Live gauges**: Every decoded CAN frame updates `Model` immediately (50–100 Hz).
-- **CSV logging (`DataLogger`)**: Emitting `Model::updated()` on every individual CAN frame would write ~300–400 redundant rows/sec. Instead, `Facade` runs a **50 Hz (`20 ms`) snapshot timer** that emits `Model::updated()` whenever at least one CAN frame arrived during the last 20 ms — producing clean, evenly spaced 50 Hz CSV logs that interpolate smoothly to 60 fps in [Replay](../App/replaymodel.cpp).
+- **CSV logging (`DataLogger`)**: Emitting `Model::updated()` on every individual CAN frame would write ~300–400 redundant rows/sec. Instead, `Facade` runs a **50 Hz (`20 ms`) snapshot timer** that emits `Model::updated()` whenever at least one CAN frame arrived during the last 20 ms — producing clean, evenly spaced 50 Hz CSV logs that resample cleanly to 30 fps in [Replay](../App/replaymodel.cpp).
 - **GPS coordinates vs. CAN speed**: GPS continues recording `latitude`, `longitude`, `altitude`, and `bearing` to the 12-column CSV, while `Location::setUseGpsSpeed(false)` prevents 1 Hz GPS `GroundSpeed` fixes from overwriting the 50–100 Hz PT-CAN front-wheel speed.
 - **Dashboard & Replay visibility**:
   - In PT-CAN mode (`facade.canMode == true`), the speedometer stays enabled automatically using `0x1F0` front wheel speeds.

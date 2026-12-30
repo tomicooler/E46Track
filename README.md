@@ -24,7 +24,7 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
 **Why it is a "not so serious" application?**
  - It started as a hobby project, and in **K-Line** mode data is queried from the car like INPA over the fixed 9600-baud bus (~160–200 ms per full cycle / ~5–6 Hz with interleaved DME/DSC polling; queries are configurable and speed is disabled by default in favor of GPS).
  - In **PT-CAN** mode (500 kbps), latency drops to **~10–20 ms** (50–100 Hz live, 50 Hz CSV), though hydraulic brake pressure is not broadcast on street MK60 units.
- - In both modes, the replay tool linearly interpolates the CSV to **60 fps** for smooth video overlays.
+ - In both modes, the replay tool linearly resamples the CSV to **30 fps** for smooth video overlays.
 
  **Why don't I use CAN?**
   - There are already cool options out there. [RaceCapture](https://wiki.autosportlabs.com/BMW_E46_CAN)

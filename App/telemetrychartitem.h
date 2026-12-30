@@ -57,6 +57,12 @@ public:
 
   void paint(QPainter *painter) override;
 
+  static void paintChart(QPainter *painter, const QRectF &bounds,
+                         const QList<TelemetrySample> &samples, qint64 windowMs,
+                         qint64 endTs, bool showSpeed, bool showThrottle,
+                         bool showBrake, const QColor &speedColor,
+                         const QColor &throttleColor, const QColor &brakeColor);
+
 signals:
   void historyChanged();
   void showSpeedChanged(bool show);

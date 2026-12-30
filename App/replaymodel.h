@@ -3,17 +3,17 @@
 
 #include <QByteArray>
 #include <QFile>
-#include <QImage>
 #include <QList>
 #include <QObject>
 #include <QUrl>
 
-#include <memory>
+#include <atomic>
 #include <optional>
+#include <thread>
 
+#include "dashboardrenderer.h"
 #include "model.h"
 #include "telemetryhistory.h"
-#include "zipwriter.h"
 
 class ReplayModel : public QObject {
   Q_OBJECT
@@ -43,10 +43,13 @@ class ReplayModel : public QObject {
                  exportProgressChanged)
   Q_PROPERTY(double exportProgress READ exportProgress NOTIFY
                  exportProgressChanged)
+  Q_PROPERTY(QString exportStatusText READ exportStatusText NOTIFY
+                 exportProgressChanged)
   Q_PROPERTY(QString lastExportPath READ lastExportPath NOTIFY
                  lastExportChanged)
   Q_PROPERTY(bool canShareExport READ canShareExport NOTIFY lastExportChanged)
   Q_PROPERTY(bool bundleExportAsZip READ bundleExportAsZip CONSTANT)
+  Q_PROPERTY(bool ffmpegAvailable READ ffmpegAvailable CONSTANT)
 
 public:
   static constexpr int kDefaultFramesPerDirectory = 1000;
@@ -65,15 +68,22 @@ public:
 
   Q_INVOKABLE void resetExportRange();
   Q_INVOKABLE qint64 timestampAt(int index) const;
-  Q_INVOKABLE bool startExport(int fromIndex = -1, int toIndex = -1);
-  Q_INVOKABLE bool startZipExportToFile(const QString &zipPath,
+  Q_INVOKABLE bool startExport(int width = 400, int height = 472,
+                               bool chartVisible = true,
+                               bool horizontalLayout = false,
+                               int fromIndex = -1, int toIndex = -1);
+  Q_INVOKABLE bool startZipExportToFile(const QString &zipPath, int width = 400,
+                                        int height = 472,
+                                        bool chartVisible = true,
+                                        bool horizontalLayout = false,
                                         int fromIndex = -1, int toIndex = -1);
-  Q_INVOKABLE bool exportFrame(const QImage &image);
   Q_INVOKABLE void cancelExport();
   Q_INVOKABLE bool shareLastExport();
 
   void setFramesPerDirectory(int framesPerDirectory);
   int framesPerDirectory() const;
+  void setPreferFfmpegPipe(bool prefer);
+  bool preferFfmpegPipe() const;
 
   Model *model();
   TelemetryHistory *history();
@@ -92,9 +102,11 @@ public:
   int exportCurrentFrame() const;
   int exportTotalFrames() const;
   double exportProgress() const;
+  QString exportStatusText() const;
   QString lastExportPath() const;
   bool canShareExport() const;
   bool bundleExportAsZip() const;
+  bool ffmpegAvailable() const;
 
 public slots:
   void setIndex(int index);
@@ -115,21 +127,36 @@ signals:
   void exportRangeChanged();
   void exportingChanged(bool exporting);
   void exportProgressChanged();
-  void exportFrameRequested();
   void exportFinished(const QString &exportedPath, bool canShare);
   void lastExportChanged();
 
 private:
-  enum class ExportMode {
-    None,
+  enum class ExportTarget {
+    FfmpegWebm,
     Folder,
     Zip,
   };
 
-  void beginExportLoop(int startIndex, int endIndex);
-  bool finishExport();
-  QByteArray buildConcatEntry(const QString &frameFilename, bool isFirstFrame);
-  QString frameRelativePath(int frameNumber) const;
+  struct ExportJob {
+    ExportTarget target{ExportTarget::Folder};
+    DashboardRenderer::Config renderConfig;
+    QList<Model::Data> sequence;
+    int startIndex{0};
+    int endIndex{0};
+    int framesPerDirectory{kDefaultFramesPerDirectory};
+    QString ffmpegExecutable;
+    QString outputPath;
+    QString displayPath;
+    QString androidUri;
+    int androidFd{-1};
+  };
+
+  DashboardRenderer::Config buildRenderConfig(int width, int height,
+                                              bool chartVisible,
+                                              bool horizontalLayout) const;
+  void launchExportJob(ExportJob job);
+  void runExportWorker(ExportJob job);
+  void joinExportThread();
 
   Model m_model;
   TelemetryHistory m_history;
@@ -147,21 +174,16 @@ private:
   int m_exportStartIndex{0};
   int m_exportEndIndex{0};
   int m_framesPerDirectory{kDefaultFramesPerDirectory};
+  bool m_preferFfmpegPipe{true};
 
-  ExportMode m_exportMode{ExportMode::None};
   bool m_exporting{false};
-  int m_activeExportStartIndex{0};
-  int m_activeExportEndIndex{0};
   int m_exportCurrentFrame{0};
   int m_exportTotalFrames{0};
-  std::unique_ptr<QFile> m_zipFile;
-  std::unique_ptr<ZipWriter> m_zipWriter;
-  QByteArray m_concatBuffer;
-  QString m_activeExportUri;
-  QString m_activeExportLocalZipPath;
-  QString m_activeExportDisplayPath;
+  QString m_exportStatusText;
   QString m_lastExportPath;
   QString m_lastExportUri;
+  std::atomic<bool> m_exportCancel{false};
+  std::thread m_exportThread;
 };
 
 #endif // REPLAYMODEL_H

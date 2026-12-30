@@ -122,15 +122,6 @@ void TelemetryChartItem::setBrakeColor(const QColor &color) {
 }
 
 void TelemetryChartItem::paint(QPainter *painter) {
-  const QRectF bounds = boundingRect();
-  if (bounds.width() < 24.0 || bounds.height() < 20.0) {
-    return;
-  }
-
-  painter->save();
-  painter->setRenderHint(QPainter::Antialiasing, true);
-  painter->setRenderHint(QPainter::TextAntialiasing, true);
-
   const QList<TelemetrySample> emptySamples;
   const QList<TelemetrySample> &samples =
       m_history ? m_history->samples() : emptySamples;
@@ -139,6 +130,24 @@ void TelemetryChartItem::paint(QPainter *painter) {
                 : static_cast<qint64>(TelemetryHistory::kDefaultWindowSeconds) *
                       1000;
   const qint64 endTs = m_history ? m_history->endTimestampMs() : 0;
+  paintChart(painter, boundingRect(), samples, windowMs, endTs, m_showSpeed,
+             m_showThrottle, m_showBrake, m_speedColor, m_throttleColor,
+             m_brakeColor);
+}
+
+void TelemetryChartItem::paintChart(
+    QPainter *painter, const QRectF &bounds,
+    const QList<TelemetrySample> &samples, qint64 windowMs, qint64 endTs,
+    bool showSpeed, bool showThrottle, bool showBrake, const QColor &speedColor,
+    const QColor &throttleColor, const QColor &brakeColor) {
+  if (bounds.width() < 24.0 || bounds.height() < 20.0) {
+    return;
+  }
+
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing, true);
+  painter->setRenderHint(QPainter::TextAntialiasing, true);
+
   const qint64 startTs = endTs - windowMs;
 
   double peakSpeed = 0.0;
@@ -149,11 +158,11 @@ void TelemetryChartItem::paint(QPainter *painter) {
   }
 
   std::vector<LaneSpec> lanes;
-  if (m_showSpeed) {
+  if (showSpeed) {
     const double speedCeil = computeNiceCeiling(peakSpeed, 200.0, 50.0);
     lanes.push_back(LaneSpec{
         QStringLiteral("SPEED, km/h"),
-        m_speedColor,
+        speedColor,
         1.35,
         0.0,
         speedCeil,
@@ -161,10 +170,10 @@ void TelemetryChartItem::paint(QPainter *painter) {
         [](double v) { return QString::number(std::lround(v)); },
     });
   }
-  if (m_showThrottle) {
+  if (showThrottle) {
     lanes.push_back(LaneSpec{
         QStringLiteral("THROTTLE, %"),
-        m_throttleColor,
+        throttleColor,
         1.0,
         0.0,
         100.0,
@@ -172,11 +181,11 @@ void TelemetryChartItem::paint(QPainter *painter) {
         [](double v) { return QString::number(std::lround(v)); },
     });
   }
-  if (m_showBrake) {
+  if (showBrake) {
     const double brakeCeil = computeNiceCeiling(peakBrake, 100.0, 25.0);
     lanes.push_back(LaneSpec{
         QStringLiteral("BRAKE, bar"),
-        m_brakeColor,
+        brakeColor,
         1.0,
         0.0,
         brakeCeil,

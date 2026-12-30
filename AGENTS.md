@@ -21,7 +21,7 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
   - `App/model.{h,cpp}` — Telemetry `Model` (`Q_PROPERTY` bindings + `updated()` signal fired once per full polling cycle).
   - `App/location.{h,cpp}` — Optional GPS via `QGeoPositionInfoSource`, requesting `QLocationPermission` via Qt 6 `QCoreApplication::requestPermission()` and pausing updates when app leaves `ApplicationActive` for Android policy compliance.
   - `App/datalogger.{h,cpp}` — CSV logger writing `e46track_<timestamp>.csv` to `QStandardPaths::DownloadLocation` on each `Model::updated()`.
-  - `App/replaymodel.{h,cpp}` — Loads logged CSVs (supporting both local paths and Android `content://` URIs), linearly interpolates to 60 fps, drives replay UI, and exports frames + `input.txt` / `ffmpeg.sh` for video rendering.
+  - `App/replaymodel.{h,cpp}` — Loads logged CSVs (supporting both local paths and Android `content://` URIs), linearly resamples to 30 fps, drives replay UI, and exports via multi-threaded offscreen `DashboardRenderer` (direct `ffmpeg` WebM pipe on desktop with chunked PNG fallback, or uncompressed ZIP on Android).
   - `App/telemetryhistory.h`, `App/telemetrychartitem.{h,cpp}`, `App/arcpedalitem.{h,cpp}` — Rolling 10 s time-window buffer (`TelemetryHistory`), synchronous BMW M tricolor `TelemetryChart`, and half-circle `ArcPedal` items rendered live, in Replay, and in transparent exported PNG frames.
   - `App/converter.{h,cpp}` — Linear range mapping helper used by QML gauges.
   - `App/*.qml`, `App/*Form.ui.qml`, `App/qml.qrc` — Qt Quick Controls 2 UI (`*Form.ui.qml` layout separated from `*.qml` logic; unversioned Qt 6 imports, `QtCore` for `Settings`, `QtQuick.Dialogs` for `FileDialog`).

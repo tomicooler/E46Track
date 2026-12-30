@@ -60,6 +60,8 @@ add_library(e46track_core STATIC
   requester.h
   converter.cpp
   converter.h
+  dashboardrenderer.cpp
+  dashboardrenderer.h
   datalogger.cpp
   datalogger.h
   replaymodel.cpp
