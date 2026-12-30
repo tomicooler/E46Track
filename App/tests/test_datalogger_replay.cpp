@@ -1,5 +1,7 @@
 #include <QDir>
 #include <QFile>
+#include <QImage>
+#include <QProcess>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -54,6 +56,9 @@ private slots:
     const QStringList files =
         dlDir.entryList({"e46track_*.csv"}, QDir::Files);
     QCOMPARE(files.size(), 1);
+    // Filename must not contain colons (illegal on Android FUSE / FAT / exFAT)
+    QVERIFY(!files.first().contains(':'));
+    QCOMPARE(logger.currentFilePath(), dlDir.filePath(files.first()));
 
     ReplayModel replay;
     QSignalSpy errorSpy(&replay, &ReplayModel::error);
@@ -295,6 +300,242 @@ private slots:
     QVERIFY(replay.hasBrake());
     QVERIFY(replay.hasYaw());
     QVERIFY(replay.hasLatg());
+  }
+
+  void exportsUncompressedZipWithChunkedDirsWebmAndNoLooseFiles() {
+    const QString csvPath = tempHome.filePath("zip_export.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+            "1000,50,0,0,1.5,3000,0,0\n"
+            "1067,60,10,5,2.0,3500,2,0.1\n");
+    f.close();
+
+    ReplayModel replay;
+    QSignalSpy errorSpy(&replay, &ReplayModel::error);
+    QSignalSpy finishedSpy(&replay, &ReplayModel::exportFinished);
+    QSignalSpy progressSpy(&replay, &ReplayModel::exportProgressChanged);
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(errorSpy.count(), 0);
+    QCOMPARE(replay.size(), 5);
+    replay.setFramesPerDirectory(2);
+
+    QTemporaryDir zipDir;
+    QVERIFY(zipDir.isValid());
+    const QString zipPath = zipDir.filePath("bundle.zip");
+
+    QObject::connect(&replay, &ReplayModel::exportFrameRequested, &replay,
+                     [&replay]() {
+                       QImage img(16, 16, QImage::Format_ARGB32);
+                       img.fill(Qt::transparent);
+                       replay.exportFrame(img);
+                     });
+
+    QVERIFY(replay.startZipExportToFile(zipPath));
+    QVERIFY(replay.exporting());
+    QCOMPARE(replay.exportTotalFrames(), 5);
+
+    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 2000);
+    QVERIFY(!replay.exporting());
+    QCOMPARE(replay.exportCurrentFrame(), 5);
+    QCOMPARE(replay.exportProgress(), 1.0);
+    QCOMPARE(replay.lastExportPath(), zipPath);
+    QVERIFY(progressSpy.count() >= 5);
+    QCOMPARE(errorSpy.count(), 0);
+
+    // No loose PNG, input.txt, or ffmpeg.sh files should exist next to the ZIP
+    QCOMPARE(QDir(zipDir.path()).entryList(QDir::Files),
+             QStringList{"bundle.zip"});
+
+    // Validate the generated uncompressed ZIP contents with Python zipfile
+    QProcess py;
+    py.start(QStringLiteral("python3"),
+             {QStringLiteral("-c"),
+              QStringLiteral(
+                  "import sys, zipfile\n"
+                  "with zipfile.ZipFile(sys.argv[1], 'r') as z:\n"
+                  "    assert z.testzip() is None\n"
+                  "    expected = [\n"
+                  "        '0001/0000000000.png',\n"
+                  "        '0001/0000000001.png',\n"
+                  "        '0002/0000000002.png',\n"
+                  "        '0002/0000000003.png',\n"
+                  "        '0003/0000000004.png',\n"
+                  "        'input.txt',\n"
+                  "        'ffmpeg.sh',\n"
+                  "    ]\n"
+                  "    assert z.namelist() == expected, z.namelist()\n"
+                  "    for info in z.infolist():\n"
+                  "        assert info.compress_type == zipfile.ZIP_STORED\n"
+                  "    assert z.read('0001/0000000000.png').startswith(b'\\x89PNG')\n"
+                  "    txt = z.read('input.txt').decode('utf-8')\n"
+                  "    assert \"file '0001/0000000000.png'\" in txt\n"
+                  "    assert \"file '0002/0000000002.png'\" in txt\n"
+                  "    assert \"file '0003/0000000004.png'\" in txt\n"
+                  "    assert 'duration ' in txt\n"
+                  "    sh = z.read('ffmpeg.sh').decode('utf-8')\n"
+                  "    assert 'libvpx-vp9' in sh and 'yuva420p' in sh\n"
+                  "    assert 'output.webm' in sh\n"
+                  "    sh_mode = (z.getinfo('ffmpeg.sh').external_attr >> 16) & "
+                  "0o777\n"
+                  "    assert sh_mode == 0o755\n"),
+              zipPath});
+    QVERIFY(py.waitForFinished(5000));
+    QCOMPARE(py.exitStatus(), QProcess::NormalExit);
+    QCOMPARE(py.exitCode(), 0);
+  }
+
+  void exportRangeExportsOnlySelectedSlice() {
+    const QString csvPath = tempHome.filePath("range_export.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+            "1000,50,0,0,1.5,3000,0,0\n"
+            "1100,80,10,5,2.5,4500,5,0.3\n");
+    f.close();
+
+    ReplayModel replay;
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(replay.size(), 7);
+    QCOMPARE(replay.exportStartIndex(), 0);
+    QCOMPARE(replay.exportEndIndex(), 6);
+    QCOMPARE(replay.exportRangeFrameCount(), 7);
+    QCOMPARE(replay.exportRangeDurationMs(), 100);
+
+    // Selecting start beyond end pushes end forward; end before start pulls
+    // start backward.
+    replay.setExportStartIndex(5);
+    replay.setExportEndIndex(2);
+    QCOMPARE(replay.exportStartIndex(), 2);
+    QCOMPARE(replay.exportEndIndex(), 2);
+
+    replay.setExportStartIndex(2);
+    replay.setExportEndIndex(4);
+    QCOMPARE(replay.exportRangeFrameCount(), 3);
+    QVERIFY(replay.exportRangeDurationMs() > 0);
+    QVERIFY(replay.exportRangeDurationMs() < 100);
+
+    QTemporaryDir zipDir;
+    QVERIFY(zipDir.isValid());
+    const QString zipPath = zipDir.filePath("slice.zip");
+
+    QList<int> exportedIndices;
+    QObject::connect(&replay, &ReplayModel::exportFrameRequested, &replay,
+                     [&replay, &exportedIndices]() {
+                       exportedIndices.append(replay.index());
+                       QImage img(16, 16, QImage::Format_ARGB32);
+                       img.fill(Qt::transparent);
+                       replay.exportFrame(img);
+                     });
+
+    QSignalSpy finishedSpy(&replay, &ReplayModel::exportFinished);
+    QVERIFY(replay.startZipExportToFile(zipPath));
+    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 2000);
+    QCOMPARE(exportedIndices, (QList<int>{2, 3, 4}));
+    QCOMPARE(replay.exportCurrentFrame(), 3);
+    QCOMPARE(replay.exportTotalFrames(), 3);
+
+    replay.resetExportRange();
+    QCOMPARE(replay.exportStartIndex(), 0);
+    QCOMPARE(replay.exportEndIndex(), 6);
+  }
+
+  void cancelZipExportRemovesPartialFile() {
+    const QString csvPath = tempHome.filePath("zip_cancel.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+            "1000,50,0,0,1.5,3000,0,0\n"
+            "1050,60,10,5,2.0,3500,2,0.1\n");
+    f.close();
+
+    ReplayModel replay;
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(replay.size(), 4);
+
+    QTemporaryDir zipDir;
+    QVERIFY(zipDir.isValid());
+    const QString zipPath = zipDir.filePath("cancelled.zip");
+
+    QVERIFY(replay.startZipExportToFile(zipPath, 0));
+    QVERIFY(replay.exporting());
+    QVERIFY(QFile::exists(zipPath));
+
+    replay.cancelExport();
+    QVERIFY(!replay.exporting());
+    QCOMPARE(replay.exportCurrentFrame(), 0);
+    QVERIFY(!QFile::exists(zipPath));
+  }
+
+  void cancelFolderExportRemovesPartialDirectory() {
+    const QString csvPath = tempHome.filePath("folder_cancel.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+            "1000,50,0,0,1.5,3000,0,0\n"
+            "1050,60,10,5,2.0,3500,2,0.1\n");
+    f.close();
+
+    ReplayModel replay;
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(replay.size(), 4);
+
+    QVERIFY(replay.startExport());
+    QVERIFY(replay.exporting());
+    const QString partialDir = replay.exportDirectory();
+    QVERIFY(QDir(partialDir).exists());
+
+    // Export one frame then cancel mid-export
+    QImage img(16, 16, QImage::Format_ARGB32);
+    img.fill(Qt::transparent);
+    QVERIFY(replay.exportFrame(img));
+    QVERIFY(QFile::exists(partialDir + "/0001/0000000000.png"));
+
+    replay.cancelExport();
+    QVERIFY(!replay.exporting());
+    QCOMPARE(replay.exportCurrentFrame(), 0);
+    QVERIFY(!QDir(partialDir).exists());
+  }
+
+  void exportsDesktopFolderWithChunkedDirsColonFreeNameAndWebm() {
+    const QString csvPath = tempHome.filePath("folder_export.csv");
+    QFile f(csvPath);
+    QVERIFY(f.open(QFile::WriteOnly | QFile::Text));
+    f.write("timestamp,speed,brake,steer,throttle,rpm,yaw,latg\n"
+            "1000,50,0,0,1.5,3000,0,0\n"
+            "1034,60,10,5,2.0,3500,2,0.1\n");
+    f.close();
+
+    ReplayModel replay;
+    QSignalSpy finishedSpy(&replay, &ReplayModel::exportFinished);
+    replay.loadUrl(QUrl::fromLocalFile(csvPath));
+    QCOMPARE(replay.size(), 3);
+    replay.setFramesPerDirectory(2);
+
+    QObject::connect(&replay, &ReplayModel::exportFrameRequested, &replay,
+                     [&replay]() {
+                       QImage img(16, 16, QImage::Format_ARGB32);
+                       img.fill(Qt::transparent);
+                       replay.exportFrame(img);
+                     });
+
+    QVERIFY(replay.startExport());
+    QTRY_COMPARE_WITH_TIMEOUT(finishedSpy.count(), 1, 2000);
+    QVERIFY(!replay.exporting());
+    const QString exportDir = replay.lastExportPath();
+    QVERIFY(!QFileInfo(exportDir).fileName().contains(':'));
+    QVERIFY(QFile::exists(exportDir + "/0001/0000000000.png"));
+    QVERIFY(QFile::exists(exportDir + "/0001/0000000001.png"));
+    QVERIFY(QFile::exists(exportDir + "/0002/0000000002.png"));
+    QVERIFY(QFile::exists(exportDir + "/input.txt"));
+    QVERIFY(QFile::exists(exportDir + "/ffmpeg.sh"));
+
+    QFile scriptFile(exportDir + "/ffmpeg.sh");
+    QVERIFY(scriptFile.open(QFile::ReadOnly | QFile::Text));
+    const QString script = QString::fromUtf8(scriptFile.readAll());
+    QVERIFY(script.contains("libvpx-vp9"));
+    QVERIFY(script.contains("yuva420p"));
+    QVERIFY(script.contains("output.webm"));
   }
 
 private:

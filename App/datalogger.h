@@ -3,6 +3,7 @@
 
 #include <QElapsedTimer>
 #include <QObject>
+#include <QString>
 
 #include <memory>
 
@@ -16,6 +17,8 @@ class DataLogger : public QObject {
                  startTimeChanged)
   Q_PROPERTY(qint64 elapsedTime READ elapsedTime WRITE setElapsedTime NOTIFY
                  elapsedTimeChanged)
+  Q_PROPERTY(QString currentFilePath READ currentFilePath NOTIFY
+                 currentFilePathChanged)
 
 public:
   explicit DataLogger(QObject *parent = nullptr);
@@ -24,6 +27,7 @@ public:
   bool logging() const;
   qint64 startTime() const;
   qint64 elapsedTime() const;
+  QString currentFilePath() const;
 
   void setModel(const std::shared_ptr<Model> &model);
   void setHasLocation(bool hasLocation);
@@ -37,6 +41,8 @@ signals:
   void loggingChanged(bool logging);
   void startTimeChanged(qint64 startTime);
   void elapsedTimeChanged(qint64 elapsedTime);
+  void currentFilePathChanged(const QString &path);
+  void error(const QString &message);
 
 private slots:
   void log();
@@ -46,6 +52,7 @@ private:
   bool m_hasLocation{};
   qint64 m_startTime{};
   qint64 m_elapsedTime{};
+  QString m_currentFilePath;
   std::shared_ptr<Model> model;
   std::unique_ptr<class FileLogger> logger;
   QElapsedTimer elapsed;

@@ -6,8 +6,20 @@ import QtQuick.Controls.Material
 Page {
     id: page
 
+    property bool exporting: false
     property alias timestampLabel: timestampLabel
+    property alias openButton: openButton
     property alias exportButton: exportButton
+    property alias shareButton: shareButton
+    property alias exportRangeSlider: exportRangeSlider
+    property alias exportRangeRow: exportRangeRow
+    property alias setStartButton: setStartButton
+    property alias setEndButton: setEndButton
+    property alias exportRangeLabel: exportRangeLabel
+    property alias resetRangeButton: resetRangeButton
+    property alias exportProgressRow: exportProgressRow
+    property alias exportProgressBar: exportProgressBar
+    property alias exportProgressLabel: exportProgressLabel
     property alias prevButton: prevButton
     property alias playPauseButton: playPauseButton
     property alias nextButton: nextButton
@@ -53,7 +65,7 @@ Page {
             from: 0
             stepSize: 1
             hoverEnabled: true
-            enabled: !exportButton.checked
+            enabled: !page.exporting
             ToolTip.visible: hovered
             ToolTip.text: qsTr("Scrub through interpolated 60 fps replay frames")
         }
@@ -71,6 +83,66 @@ Page {
             Label {
                 id: sizeLabel
                 Layout.rightMargin: 5
+            }
+        }
+
+        RangeSlider {
+            id: exportRangeSlider
+            Layout.leftMargin: 5
+            Layout.rightMargin: 5
+            Layout.fillWidth: true
+            from: 0
+            stepSize: 1
+            hoverEnabled: true
+            enabled: !page.exporting
+            ToolTip.visible: hovered
+            ToolTip.text: qsTr("Select start and end frames for export")
+        }
+
+        RowLayout {
+            id: exportRangeRow
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            spacing: 8
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Button {
+                id: setStartButton
+                text: qsTr("Set Start")
+                flat: true
+                enabled: !page.exporting
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Set export start frame to current position")
+            }
+
+            Button {
+                id: setEndButton
+                text: qsTr("Set End")
+                flat: true
+                enabled: !page.exporting
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Set export end frame to current position")
+            }
+
+            Label {
+                id: exportRangeLabel
+            }
+
+            Button {
+                id: resetRangeButton
+                text: qsTr("Reset")
+                flat: true
+                enabled: !page.exporting
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Reset export range to full recording")
+            }
+
+            Item {
+                Layout.fillWidth: true
             }
         }
 
@@ -92,7 +164,7 @@ Page {
                 Layout.maximumWidth: 90
                 text: qsTr("400")
                 selectByMouse: true
-                enabled: !exportButton.checked
+                enabled: !page.exporting
                 inputMethodHints: Qt.ImhDigitsOnly
                 hoverEnabled: true
                 ToolTip.visible: hovered
@@ -107,7 +179,7 @@ Page {
                 id: chartToggle
                 text: qsTr("Chart")
                 checked: true
-                enabled: !exportButton.checked
+                enabled: !page.exporting
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Include the rolling Speed / Throttle / Brake chart in replay and exported PNG frames")
             }
@@ -116,19 +188,9 @@ Page {
                 id: horizontalToggle
                 text: qsTr("Horizontal")
                 checked: false
-                enabled: chartToggle.checked && !exportButton.checked
+                enabled: chartToggle.checked && !page.exporting
                 ToolTip.visible: hovered
                 ToolTip.text: qsTr("Place the live chart on the left of the gauges (horizontal) instead of above (vertical)")
-            }
-
-            ToolButton {
-                id: exportButton
-                icon.name: qsTr("Export")
-                icon.source: "qrc:/icons/get_app-black-48dp.svg"
-                checkable: true
-                enabled: !playPauseButton.checked
-                ToolTip.visible: hovered
-                ToolTip.text: qsTr("Export transparent 60 fps PNG frame sequence + input.txt / ffmpeg.sh to Downloads")
             }
 
             Item {
@@ -142,6 +204,15 @@ Page {
 
             Item {
                 Layout.fillWidth: true
+            }
+
+            ToolButton {
+                id: openButton
+                icon.name: qsTr("Open")
+                icon.source: "qrc:/icons/folder_open-black-48dp.svg"
+                enabled: !page.exporting && !playPauseButton.checked
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Open a telemetry CSV file")
             }
 
             ToolButton {
@@ -169,8 +240,46 @@ Page {
                 ToolTip.text: qsTr("Step one frame forward")
             }
 
+            ToolButton {
+                id: exportButton
+                icon.name: page.exporting ? qsTr("Cancel Export") : qsTr("Export")
+                icon.source: page.exporting ? "qrc:/icons/stop-black-48dp.svg" : "qrc:/icons/get_app-black-48dp.svg"
+                ToolTip.visible: hovered
+            }
+
+            ToolButton {
+                id: shareButton
+                icon.name: qsTr("Share")
+                icon.source: "qrc:/icons/share-black-48dp.svg"
+                visible: false
+                ToolTip.visible: hovered
+                ToolTip.text: qsTr("Share exported ZIP archive")
+            }
+
             Item {
                 Layout.fillWidth: true
+            }
+        }
+
+        RowLayout {
+            id: exportProgressRow
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            Layout.bottomMargin: 4
+            spacing: 10
+            visible: page.exporting
+
+            ProgressBar {
+                id: exportProgressBar
+                Layout.fillWidth: true
+                from: 0.0
+                to: 1.0
+                value: 0.0
+            }
+
+            Label {
+                id: exportProgressLabel
             }
         }
     }
@@ -187,7 +296,7 @@ Page {
             id: dashboard
             width: 400
             height: width
-            color: exportButton.checked ? "transparent" : Material.backgroundColor
+            color: page.exporting ? "transparent" : Material.backgroundColor
         }
     }
 }

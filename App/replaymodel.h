@@ -1,15 +1,19 @@
 #ifndef REPLAYMODEL_H
 #define REPLAYMODEL_H
 
+#include <QByteArray>
 #include <QFile>
+#include <QImage>
+#include <QList>
 #include <QObject>
 #include <QUrl>
-#include <QList>
 
+#include <memory>
 #include <optional>
 
 #include "model.h"
 #include "telemetryhistory.h"
+#include "zipwriter.h"
 
 class ReplayModel : public QObject {
   Q_OBJECT
@@ -24,9 +28,31 @@ class ReplayModel : public QObject {
   Q_PROPERTY(bool hasBrake READ hasBrake NOTIFY hasBrakeChanged)
   Q_PROPERTY(bool hasYaw READ hasYaw NOTIFY hasYawChanged)
   Q_PROPERTY(bool hasLatg READ hasLatg NOTIFY hasLatgChanged)
+  Q_PROPERTY(int exportStartIndex READ exportStartIndex WRITE
+                 setExportStartIndex NOTIFY exportRangeChanged)
+  Q_PROPERTY(int exportEndIndex READ exportEndIndex WRITE setExportEndIndex
+                 NOTIFY exportRangeChanged)
+  Q_PROPERTY(int exportRangeFrameCount READ exportRangeFrameCount NOTIFY
+                 exportRangeChanged)
+  Q_PROPERTY(qint64 exportRangeDurationMs READ exportRangeDurationMs NOTIFY
+                 exportRangeChanged)
+  Q_PROPERTY(bool exporting READ exporting NOTIFY exportingChanged)
+  Q_PROPERTY(int exportCurrentFrame READ exportCurrentFrame NOTIFY
+                 exportProgressChanged)
+  Q_PROPERTY(int exportTotalFrames READ exportTotalFrames NOTIFY
+                 exportProgressChanged)
+  Q_PROPERTY(double exportProgress READ exportProgress NOTIFY
+                 exportProgressChanged)
+  Q_PROPERTY(QString lastExportPath READ lastExportPath NOTIFY
+                 lastExportChanged)
+  Q_PROPERTY(bool canShareExport READ canShareExport NOTIFY lastExportChanged)
+  Q_PROPERTY(bool bundleExportAsZip READ bundleExportAsZip CONSTANT)
 
 public:
+  static constexpr int kDefaultFramesPerDirectory = 1000;
+
   explicit ReplayModel(QObject *parent = nullptr);
+  ~ReplayModel() override;
 
   Q_INVOKABLE QUrl directory();
   Q_INVOKABLE QString exportDirectory();
@@ -37,6 +63,18 @@ public:
   Q_INVOKABLE void writeFFmpegHelper();
   Q_INVOKABLE void currentFrameExported(const QString &frameFilename);
 
+  Q_INVOKABLE void resetExportRange();
+  Q_INVOKABLE qint64 timestampAt(int index) const;
+  Q_INVOKABLE bool startExport(int fromIndex = -1, int toIndex = -1);
+  Q_INVOKABLE bool startZipExportToFile(const QString &zipPath,
+                                        int fromIndex = -1, int toIndex = -1);
+  Q_INVOKABLE bool exportFrame(const QImage &image);
+  Q_INVOKABLE void cancelExport();
+  Q_INVOKABLE bool shareLastExport();
+
+  void setFramesPerDirectory(int framesPerDirectory);
+  int framesPerDirectory() const;
+
   Model *model();
   TelemetryHistory *history();
   int chartWindowSeconds() const;
@@ -46,10 +84,23 @@ public:
   bool hasBrake() const;
   bool hasYaw() const;
   bool hasLatg() const;
+  int exportStartIndex() const;
+  int exportEndIndex() const;
+  int exportRangeFrameCount() const;
+  qint64 exportRangeDurationMs() const;
+  bool exporting() const;
+  int exportCurrentFrame() const;
+  int exportTotalFrames() const;
+  double exportProgress() const;
+  QString lastExportPath() const;
+  bool canShareExport() const;
+  bool bundleExportAsZip() const;
 
 public slots:
   void setIndex(int index);
   void setChartWindowSeconds(int seconds);
+  void setExportStartIndex(int index);
+  void setExportEndIndex(int index);
 
 signals:
   void error(const QString &message);
@@ -61,8 +112,25 @@ signals:
   void hasBrakeChanged(bool hasBrake);
   void hasYawChanged(bool hasYaw);
   void hasLatgChanged(bool hasLatg);
+  void exportRangeChanged();
+  void exportingChanged(bool exporting);
+  void exportProgressChanged();
+  void exportFrameRequested();
+  void exportFinished(const QString &exportedPath, bool canShare);
+  void lastExportChanged();
 
 private:
+  enum class ExportMode {
+    None,
+    Folder,
+    Zip,
+  };
+
+  void beginExportLoop(int startIndex, int endIndex);
+  bool finishExport();
+  QByteArray buildConcatEntry(const QString &frameFilename, bool isFirstFrame);
+  QString frameRelativePath(int frameNumber) const;
+
   Model m_model;
   TelemetryHistory m_history;
   QList<Model::Data> m_sequence;
@@ -75,6 +143,25 @@ private:
   bool m_hasYaw{false};
   bool m_hasLatg{false};
   std::optional<QFile> m_FFmpegConcat;
+
+  int m_exportStartIndex{0};
+  int m_exportEndIndex{0};
+  int m_framesPerDirectory{kDefaultFramesPerDirectory};
+
+  ExportMode m_exportMode{ExportMode::None};
+  bool m_exporting{false};
+  int m_activeExportStartIndex{0};
+  int m_activeExportEndIndex{0};
+  int m_exportCurrentFrame{0};
+  int m_exportTotalFrames{0};
+  std::unique_ptr<QFile> m_zipFile;
+  std::unique_ptr<ZipWriter> m_zipWriter;
+  QByteArray m_concatBuffer;
+  QString m_activeExportUri;
+  QString m_activeExportLocalZipPath;
+  QString m_activeExportDisplayPath;
+  QString m_lastExportPath;
+  QString m_lastExportUri;
 };
 
 #endif // REPLAYMODEL_H

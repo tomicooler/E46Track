@@ -35,6 +35,13 @@ Item {
         }
     }
 
+    Connections {
+        target: facadeObject.logger
+        function onError(message) {
+            infoDialog.displayDialog(qsTr("Recording"), message);
+        }
+    }
+
     InfoDialog {
         id: infoDialog
         anchors.fill: parent

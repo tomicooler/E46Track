@@ -32,6 +32,8 @@ endif()
 
 add_library(e46track_core STATIC
   adapterframer.h
+  androidstorage.cpp
+  androidstorage.h
   bluetoothinterface.cpp
   bluetoothinterface.h
   canframe.h
@@ -64,6 +66,8 @@ add_library(e46track_core STATIC
   replaymodel.h
   location.cpp
   location.h
+  zipwriter.cpp
+  zipwriter.h
 )
 
 target_include_directories(e46track_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

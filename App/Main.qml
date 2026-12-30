@@ -18,8 +18,15 @@ MainForm {
     elapsedTimeLabel.text: new Date(logger.elapsedTime).toLocaleString(Qt.locale(), "mm:ss")
     latencyLabel.text: qsTr("Latency: %1 ms").arg(latencyMs)
     recordingSwitch.checked: logger.logging
-    recordingSwitch.onClicked: {
-        logger.logging = !logger.logging;
+    recordingSwitch.onToggled: {
+        logger.logging = recordingSwitch.checked;
+    }
+
+    Connections {
+        target: logger
+        function onLoggingChanged() {
+            recordingSwitch.checked = logger.logging;
+        }
     }
     chartToggle.checked: showTelemetryChart
     chartToggle.onToggled: {

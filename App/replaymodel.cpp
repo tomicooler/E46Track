@@ -1,9 +1,13 @@
 #include "replaymodel.h"
 
+#include "androidstorage.h"
+
+#include <QBuffer>
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QQmlFile>
 #include <QStandardPaths>
 #include <QStringConverter>
@@ -16,6 +20,12 @@
 namespace {
 
 constexpr double kReplayTargetFps = 60.0;
+constexpr char kExportTimestampFormat[] = "yyyy-MM-dd_hh-mm-ss";
+constexpr char kFfmpegScript[] =
+    "#!/bin/bash\n"
+    "set -euo pipefail\n"
+    "ffmpeg -f concat -i input.txt -c:v libvpx-vp9 -pix_fmt yuva420p "
+    "-b:v 0 -crf 24 -auto-alt-ref 0 output.webm\n";
 
 double interpolateBearing(double fromDeg, double toDeg, double t) {
   double delta = std::fmod(toDeg - fromDeg, 360.0);
@@ -38,6 +48,8 @@ ReplayModel::ReplayModel(QObject *parent) : QObject(parent) {
           &ReplayModel::chartWindowSecondsChanged);
 }
 
+ReplayModel::~ReplayModel() { cancelExport(); }
+
 QUrl ReplayModel::directory() {
   QStringList locations =
       QStandardPaths::standardLocations(QStandardPaths::DownloadLocation);
@@ -47,35 +59,55 @@ QUrl ReplayModel::directory() {
 QString ReplayModel::exportDirectory() {
   if (!m_exportDir.isEmpty()) {
     QDir dir;
-    dir.mkdir(m_exportDir);
+    dir.mkpath(m_exportDir);
   }
   return m_exportDir;
 }
 
 void ReplayModel::loadUrl(const QUrl &url) {
+  cancelExport();
+
   m_index = 0;
   m_size = 0;
+  m_exportStartIndex = 0;
+  m_exportEndIndex = 0;
   m_playing = false;
   emit indexChanged(m_index);
   emit sizeChanged(m_size);
+  emit exportRangeChanged();
   m_exportDir.clear();
   m_sequence.clear();
   m_history.clear();
-
-  const QString filePath = url.scheme() == QStringLiteral("content")
-                               ? url.toString()
-                               : QQmlFile::urlToLocalFileOrQrc(url);
-  QFile file(filePath);
-  if (!file.open(QFile::ReadOnly)) {
-    emit error(tr("Could not open file. '%1'").arg(file.errorString()));
-    return;
+  if (!m_lastExportPath.isEmpty() || !m_lastExportUri.isEmpty()) {
+    m_lastExportPath.clear();
+    m_lastExportUri.clear();
+    emit lastExportChanged();
   }
 
-  m_exportDir = QString("%1/e46track_export_%2")
+  QFile file;
+  if (url.scheme() == QStringLiteral("content")) {
+    // Preserve percent-encoding (e.g. msf%3A123) for Android ContentResolver;
+    // fall back to PrettyDecoded if a platform build expects the decoded form.
+    file.setFileName(url.toString(QUrl::FullyEncoded));
+    if (!file.open(QFile::ReadOnly)) {
+      file.setFileName(url.toString());
+      if (!file.open(QFile::ReadOnly)) {
+        emit error(tr("Could not open file. '%1'").arg(file.errorString()));
+        return;
+      }
+    }
+  } else {
+    file.setFileName(QQmlFile::urlToLocalFileOrQrc(url));
+    if (!file.open(QFile::ReadOnly)) {
+      emit error(tr("Could not open file. '%1'").arg(file.errorString()));
+      return;
+    }
+  }
+
+  m_exportDir = QStringLiteral("%1/e46track_export_%2")
                     .arg(directory().toLocalFile())
-                    .arg(QDateTime::fromMSecsSinceEpoch(
-                             QDateTime::currentMSecsSinceEpoch())
-                             .toString("yyyy-MM-dd_hh:mm:ss"));
+                    .arg(QDateTime::currentDateTime().toString(
+                        QLatin1String(kExportTimestampFormat)));
 
   QTextStream stream(&file);
   stream.setEncoding(QStringConverter::Utf8);
@@ -176,11 +208,14 @@ void ReplayModel::loadUrl(const QUrl &url) {
   }
 
   m_size = m_sequence.size();
+  m_exportStartIndex = 0;
+  m_exportEndIndex = m_size - 1;
   emit hasSpeedChanged(m_hasSpeed);
   emit hasBrakeChanged(m_hasBrake);
   emit hasYawChanged(m_hasYaw);
   emit hasLatgChanged(m_hasLatg);
   emit sizeChanged(m_size);
+  emit exportRangeChanged();
   m_model.setData(m_sequence.at(m_index));
   m_history.setWindowFromSequence(m_sequence, m_index);
   emit modelChanged();
@@ -214,6 +249,9 @@ void ReplayModel::prev() {
 }
 
 void ReplayModel::playPause() {
+  if (m_exporting)
+    return;
+
   m_playing = !m_playing;
   if (m_playing) {
     next();
@@ -221,10 +259,9 @@ void ReplayModel::playPause() {
 }
 
 void ReplayModel::writeFFmpegHelper() {
-  QFile helper{QString{"%1/ffmpeg.sh"}.arg(m_exportDir)};
+  QFile helper{QStringLiteral("%1/ffmpeg.sh").arg(m_exportDir)};
   if (helper.open(QFile::WriteOnly)) {
-    helper.write("#!/bin/bash\n");
-    helper.write("ffmpeg -f concat -i input.txt output.mp4\n");
+    helper.write(kFfmpegScript);
     helper.setPermissions(helper.permissions() | QFile::Permission::ExeUser);
   }
   m_FFmpegConcat.reset();
@@ -232,14 +269,14 @@ void ReplayModel::writeFFmpegHelper() {
 
 void ReplayModel::currentFrameExported(const QString &frameFilename) {
   if (!m_FFmpegConcat) {
-    m_FFmpegConcat.emplace(QString{"%1/input.txt"}.arg(m_exportDir));
+    m_FFmpegConcat.emplace(QStringLiteral("%1/input.txt").arg(m_exportDir));
     if (!m_FFmpegConcat.value().open(QFile::WriteOnly)) {
       m_FFmpegConcat.reset();
       return;
     }
   } else if (index() > 0 && index() < m_sequence.size()) {
     m_FFmpegConcat.value().write(
-        QString{"duration %1\n"}
+        QStringLiteral("duration %1\n")
             .arg(QString::number(
                 static_cast<double>(m_sequence.at(index()).timestamp -
                                     m_sequence.at(index() - 1).timestamp) /
@@ -248,8 +285,350 @@ void ReplayModel::currentFrameExported(const QString &frameFilename) {
             .toUtf8());
   }
   m_FFmpegConcat.value().write(
-      QString{"file '%1'\n"}.arg(frameFilename).toUtf8());
+      QStringLiteral("file '%1'\n").arg(frameFilename).toUtf8());
   m_FFmpegConcat->flush();
+}
+
+void ReplayModel::resetExportRange() {
+  if (m_sequence.isEmpty()) {
+    return;
+  }
+  const int newStart = 0;
+  const int newEnd = m_size - 1;
+  if (m_exportStartIndex == newStart && m_exportEndIndex == newEnd) {
+    return;
+  }
+  m_exportStartIndex = newStart;
+  m_exportEndIndex = newEnd;
+  emit exportRangeChanged();
+}
+
+qint64 ReplayModel::timestampAt(int index) const {
+  if (index < 0 || index >= m_sequence.size()) {
+    return 0;
+  }
+  return m_sequence.at(index).timestamp;
+}
+
+void ReplayModel::setFramesPerDirectory(int framesPerDirectory) {
+  m_framesPerDirectory = std::max(1, framesPerDirectory);
+}
+
+int ReplayModel::framesPerDirectory() const { return m_framesPerDirectory; }
+
+QString ReplayModel::frameRelativePath(int frameNumber) const {
+  const int dirNumber = (frameNumber / m_framesPerDirectory) + 1;
+  return QStringLiteral("%1/%2.png")
+      .arg(dirNumber, 4, 10, QLatin1Char('0'))
+      .arg(frameNumber, 10, 10, QLatin1Char('0'));
+}
+
+bool ReplayModel::startExport(int fromIndex, int toIndex) {
+  if (m_exporting || m_sequence.isEmpty()) {
+    return false;
+  }
+
+  m_playing = false;
+  const int startIndex = std::clamp(
+      fromIndex >= 0 ? fromIndex : m_exportStartIndex, 0, m_size - 1);
+  const int endIndex = std::clamp(toIndex >= 0 ? toIndex : m_exportEndIndex,
+                                  startIndex, m_size - 1);
+  const QString timestamp = QDateTime::currentDateTime().toString(
+      QLatin1String(kExportTimestampFormat));
+
+#ifdef Q_OS_ANDROID
+  const QString fileName =
+      QStringLiteral("e46track_export_%1.zip").arg(timestamp);
+  const AndroidStorage::OpenDownloadResult created =
+      AndroidStorage::createDownloadFile(
+          fileName, QStringLiteral("application/zip"), /*pending=*/true);
+
+  auto file = std::make_unique<QFile>();
+  bool opened = false;
+  if (created.fd >= 0) {
+    opened = file->open(created.fd, QFile::WriteOnly,
+                        QFileDevice::AutoCloseHandle);
+    if (!opened) {
+      AndroidStorage::deleteDownload(created.uri);
+    }
+  } else if (!created.fallbackPath.isEmpty()) {
+    file->setFileName(created.fallbackPath);
+    opened = file->open(QFile::WriteOnly);
+  }
+
+  if (!opened) {
+    const QString reason =
+        !created.error.isEmpty() ? created.error : file->errorString();
+    emit error(tr("Could not start export: %1").arg(reason));
+    return false;
+  }
+
+  m_exportMode = ExportMode::Zip;
+  m_zipFile = std::move(file);
+  m_zipWriter = std::make_unique<ZipWriter>(m_zipFile.get());
+  m_activeExportUri = created.uri;
+  m_activeExportLocalZipPath = created.fallbackPath;
+  m_activeExportDisplayPath = created.displayName;
+  beginExportLoop(startIndex, endIndex);
+  return true;
+#else
+  m_exportDir = QStringLiteral("%1/e46track_export_%2")
+                    .arg(directory().toLocalFile())
+                    .arg(timestamp);
+  QDir dir;
+  if (!dir.mkpath(m_exportDir)) {
+    emit error(tr("Could not create export directory '%1'").arg(m_exportDir));
+    return false;
+  }
+  m_FFmpegConcat.emplace(QStringLiteral("%1/input.txt").arg(m_exportDir));
+  if (!m_FFmpegConcat.value().open(QFile::WriteOnly)) {
+    const QString reason = m_FFmpegConcat.value().errorString();
+    m_FFmpegConcat.reset();
+    emit error(tr("Could not create input.txt: %1").arg(reason));
+    return false;
+  }
+
+  m_exportMode = ExportMode::Folder;
+  m_activeExportUri.clear();
+  m_activeExportLocalZipPath.clear();
+  m_activeExportDisplayPath = m_exportDir;
+  beginExportLoop(startIndex, endIndex);
+  return true;
+#endif
+}
+
+bool ReplayModel::startZipExportToFile(const QString &zipPath, int fromIndex,
+                                       int toIndex) {
+  if (m_exporting || m_sequence.isEmpty() || zipPath.isEmpty()) {
+    return false;
+  }
+
+  m_playing = false;
+  const int startIndex = std::clamp(
+      fromIndex >= 0 ? fromIndex : m_exportStartIndex, 0, m_size - 1);
+  const int endIndex = std::clamp(toIndex >= 0 ? toIndex : m_exportEndIndex,
+                                  startIndex, m_size - 1);
+
+  const QFileInfo info(zipPath);
+  if (!info.dir().exists()) {
+    QDir().mkpath(info.absolutePath());
+  }
+
+  auto file = std::make_unique<QFile>(zipPath);
+  if (!file->open(QFile::WriteOnly)) {
+    emit error(tr("Could not create ZIP file '%1': %2")
+                   .arg(zipPath, file->errorString()));
+    return false;
+  }
+
+  m_exportMode = ExportMode::Zip;
+  m_zipFile = std::move(file);
+  m_zipWriter = std::make_unique<ZipWriter>(m_zipFile.get());
+  m_activeExportUri.clear();
+  m_activeExportLocalZipPath = zipPath;
+  m_activeExportDisplayPath = zipPath;
+  beginExportLoop(startIndex, endIndex);
+  return true;
+}
+
+void ReplayModel::beginExportLoop(int startIndex, int endIndex) {
+  m_exporting = true;
+  m_activeExportStartIndex = startIndex;
+  m_activeExportEndIndex = endIndex;
+  m_exportTotalFrames = endIndex - startIndex + 1;
+  m_exportCurrentFrame = 0;
+  m_concatBuffer.clear();
+
+  m_index = startIndex;
+  m_model.setData(m_sequence.at(m_index));
+  m_history.setWindowFromSequence(m_sequence, m_index);
+  emit indexChanged(m_index);
+  emit modelChanged();
+  emit exportingChanged(true);
+  emit exportProgressChanged();
+
+  QTimer::singleShot(0, this, [this]() {
+    if (m_exporting) {
+      emit exportFrameRequested();
+    }
+  });
+}
+
+QByteArray ReplayModel::buildConcatEntry(const QString &frameFilename,
+                                         bool isFirstFrame) {
+  QByteArray entry;
+  if (!isFirstFrame && m_index > 0 && m_index < m_sequence.size()) {
+    entry.append(
+        QStringLiteral("duration %1\n")
+            .arg(QString::number(
+                static_cast<double>(m_sequence.at(m_index).timestamp -
+                                    m_sequence.at(m_index - 1).timestamp) /
+                    1000.0,
+                'f', 3))
+            .toUtf8());
+  }
+  entry.append(QStringLiteral("file '%1'\n").arg(frameFilename).toUtf8());
+  return entry;
+}
+
+bool ReplayModel::exportFrame(const QImage &image) {
+  if (!m_exporting) {
+    return false;
+  }
+  if (image.isNull()) {
+    emit error(tr("Failed to capture frame %1").arg(m_exportCurrentFrame));
+    cancelExport();
+    return false;
+  }
+
+  const QString relativePath = frameRelativePath(m_exportCurrentFrame);
+  const QByteArray concatEntry =
+      buildConcatEntry(relativePath, m_exportCurrentFrame == 0);
+
+  if (m_exportMode == ExportMode::Zip) {
+    QByteArray pngBytes;
+    QBuffer buffer(&pngBytes);
+    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG")) {
+      emit error(tr("Failed to encode PNG frame %1").arg(relativePath));
+      cancelExport();
+      return false;
+    }
+    if (!m_zipWriter ||
+        !m_zipWriter->addFile(relativePath, pngBytes,
+                              ZipWriter::kDefaultFileMode)) {
+      emit error(tr("Failed to write %1 to ZIP: %2")
+                     .arg(relativePath,
+                          m_zipWriter ? m_zipWriter->errorString()
+                                      : QStringLiteral("writer unavailable")));
+      cancelExport();
+      return false;
+    }
+    m_concatBuffer.append(concatEntry);
+  } else if (m_exportMode == ExportMode::Folder) {
+    const QString fullPath = m_exportDir + QLatin1Char('/') + relativePath;
+    const QFileInfo frameInfo(fullPath);
+    if (!frameInfo.dir().exists() && !QDir().mkpath(frameInfo.absolutePath())) {
+      emit error(
+          tr("Failed to create frame directory '%1'").arg(frameInfo.path()));
+      cancelExport();
+      return false;
+    }
+    if (!image.save(fullPath, "PNG")) {
+      emit error(tr("Failed to save frame '%1'").arg(fullPath));
+      cancelExport();
+      return false;
+    }
+    if (m_FFmpegConcat && m_FFmpegConcat->isOpen()) {
+      m_FFmpegConcat->write(concatEntry);
+      m_FFmpegConcat->flush();
+    }
+  }
+
+  ++m_exportCurrentFrame;
+  emit exportProgressChanged();
+
+  if (m_index < m_activeExportEndIndex) {
+    setIndex(m_index + 1);
+    QTimer::singleShot(0, this, [this]() {
+      if (m_exporting) {
+        emit exportFrameRequested();
+      }
+    });
+    return true;
+  }
+
+  return finishExport();
+}
+
+bool ReplayModel::finishExport() {
+  if (!m_exporting) {
+    return false;
+  }
+
+  if (m_exportMode == ExportMode::Zip) {
+    const QByteArray scriptBytes(kFfmpegScript);
+    if (!m_zipWriter ||
+        !m_zipWriter->addFile(QStringLiteral("input.txt"), m_concatBuffer,
+                              ZipWriter::kDefaultFileMode) ||
+        !m_zipWriter->addFile(QStringLiteral("ffmpeg.sh"), scriptBytes,
+                              ZipWriter::kExecutableFileMode) ||
+        !m_zipWriter->finish()) {
+      const QString reason = m_zipWriter ? m_zipWriter->errorString()
+                                         : QStringLiteral("writer unavailable");
+      emit error(tr("Failed to finalize ZIP archive: %1").arg(reason));
+      cancelExport();
+      return false;
+    }
+    m_zipWriter.reset();
+    if (m_zipFile) {
+      m_zipFile->flush();
+      m_zipFile->close();
+      m_zipFile.reset();
+    }
+    if (!m_activeExportUri.isEmpty()) {
+      AndroidStorage::finalizeDownload(m_activeExportUri);
+    }
+  } else if (m_exportMode == ExportMode::Folder) {
+    writeFFmpegHelper();
+  }
+
+  m_lastExportPath = m_activeExportDisplayPath;
+  m_lastExportUri = m_activeExportUri;
+
+  m_activeExportUri.clear();
+  m_activeExportLocalZipPath.clear();
+  m_activeExportDisplayPath.clear();
+  m_concatBuffer.clear();
+  m_exportMode = ExportMode::None;
+  m_exporting = false;
+
+  emit exportingChanged(false);
+  emit lastExportChanged();
+  emit exportFinished(m_lastExportPath, canShareExport());
+  return true;
+}
+
+void ReplayModel::cancelExport() {
+  if (!m_exporting) {
+    return;
+  }
+
+  m_zipWriter.reset();
+  if (m_zipFile) {
+    m_zipFile->close();
+    m_zipFile.reset();
+  }
+  m_FFmpegConcat.reset();
+  m_concatBuffer.clear();
+
+  if (!m_activeExportUri.isEmpty()) {
+    AndroidStorage::deleteDownload(m_activeExportUri);
+  } else if (!m_activeExportLocalZipPath.isEmpty()) {
+    QFile::remove(m_activeExportLocalZipPath);
+  } else if (m_exportMode == ExportMode::Folder &&
+             !m_activeExportDisplayPath.isEmpty()) {
+    QDir(m_activeExportDisplayPath).removeRecursively();
+  }
+
+  m_activeExportUri.clear();
+  m_activeExportLocalZipPath.clear();
+  m_activeExportDisplayPath.clear();
+  m_exportMode = ExportMode::None;
+  m_exporting = false;
+  m_exportCurrentFrame = 0;
+  m_exportTotalFrames = 0;
+
+  emit exportingChanged(false);
+  emit exportProgressChanged();
+}
+
+bool ReplayModel::shareLastExport() {
+  if (m_lastExportUri.isEmpty()) {
+    return false;
+  }
+  return AndroidStorage::shareContentUri(
+      m_lastExportUri, QStringLiteral("application/zip"),
+      tr("Share exported telemetry"));
 }
 
 Model *ReplayModel::model() { return &m_model; }
@@ -272,7 +651,58 @@ bool ReplayModel::hasYaw() const { return m_hasYaw; }
 
 bool ReplayModel::hasLatg() const { return m_hasLatg; }
 
+int ReplayModel::exportStartIndex() const { return m_exportStartIndex; }
+
+int ReplayModel::exportEndIndex() const { return m_exportEndIndex; }
+
+int ReplayModel::exportRangeFrameCount() const {
+  if (m_sequence.isEmpty()) {
+    return 0;
+  }
+  return std::max(0, m_exportEndIndex - m_exportStartIndex + 1);
+}
+
+qint64 ReplayModel::exportRangeDurationMs() const {
+  if (m_sequence.isEmpty() || m_exportStartIndex < 0 ||
+      m_exportEndIndex >= m_sequence.size() ||
+      m_exportEndIndex < m_exportStartIndex) {
+    return 0;
+  }
+  return std::max<qint64>(0, m_sequence.at(m_exportEndIndex).timestamp -
+                                 m_sequence.at(m_exportStartIndex).timestamp);
+}
+
+bool ReplayModel::exporting() const { return m_exporting; }
+
+int ReplayModel::exportCurrentFrame() const { return m_exportCurrentFrame; }
+
+int ReplayModel::exportTotalFrames() const { return m_exportTotalFrames; }
+
+double ReplayModel::exportProgress() const {
+  if (m_exportTotalFrames <= 0) {
+    return 0.0;
+  }
+  return std::clamp(static_cast<double>(m_exportCurrentFrame) /
+                        static_cast<double>(m_exportTotalFrames),
+                    0.0, 1.0);
+}
+
+QString ReplayModel::lastExportPath() const { return m_lastExportPath; }
+
+bool ReplayModel::canShareExport() const { return !m_lastExportUri.isEmpty(); }
+
+bool ReplayModel::bundleExportAsZip() const {
+#ifdef Q_OS_ANDROID
+  return true;
+#else
+  return false;
+#endif
+}
+
 void ReplayModel::setIndex(int index) {
+  if (m_sequence.isEmpty())
+    return;
+
   if (index > size() - 1)
     index = size() - 1;
 
@@ -296,4 +726,32 @@ void ReplayModel::setChartWindowSeconds(int seconds) {
   if (!m_sequence.isEmpty()) {
     m_history.setWindowFromSequence(m_sequence, m_index);
   }
+}
+
+void ReplayModel::setExportStartIndex(int index) {
+  if (m_sequence.isEmpty()) {
+    return;
+  }
+  const int clamped = std::clamp(index, 0, m_size - 1);
+  const int newEnd = std::max(m_exportEndIndex, clamped);
+  if (clamped == m_exportStartIndex && newEnd == m_exportEndIndex) {
+    return;
+  }
+  m_exportStartIndex = clamped;
+  m_exportEndIndex = newEnd;
+  emit exportRangeChanged();
+}
+
+void ReplayModel::setExportEndIndex(int index) {
+  if (m_sequence.isEmpty()) {
+    return;
+  }
+  const int clamped = std::clamp(index, 0, m_size - 1);
+  const int newStart = std::min(m_exportStartIndex, clamped);
+  if (newStart == m_exportStartIndex && clamped == m_exportEndIndex) {
+    return;
+  }
+  m_exportStartIndex = newStart;
+  m_exportEndIndex = clamped;
+  emit exportRangeChanged();
 }
