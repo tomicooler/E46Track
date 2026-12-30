@@ -83,10 +83,10 @@ private slots:
     chart.setHeight(240);
     chart.setHistory(&history);
 
-    // Verify classic BMW M tricolor defaults
-    QCOMPARE(chart.speedColor(), QColor("#0093D5"));
-    QCOMPARE(chart.throttleColor(), QColor("#1C57B8"));
-    QCOMPARE(chart.brakeColor(), QColor("#E7222E"));
+    // Verify high-contrast BMW M tricolor defaults on dark translucent backdrop
+    QCOMPARE(chart.speedColor(), QColor("#29B6F6"));
+    QCOMPARE(chart.throttleColor(), QColor("#4C8DFF"));
+    QCOMPARE(chart.brakeColor(), QColor("#FF3B47"));
 
     QImage img(400, 140, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::transparent);

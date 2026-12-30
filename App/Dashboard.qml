@@ -13,15 +13,15 @@ DashboardForm {
     property bool slipAngleVisible: yawVisible
     property int elapsed
 
-    brake.indicatorColor: "#E7222E"
-    throttle.indicatorColor: "#1C57B8"
+    brake.indicatorColor: "#FF3B47"
+    throttle.indicatorColor: "#4C8DFF"
 
     steeringWheel.indicatorColor: brake.indicatorColor
 
-    slipAngle.optimalColor: Material.color(Material.Green, Material.Shade700)
-    slipAngle.mildColor: Material.color(Material.Amber, Material.Shade800)
-    slipAngle.highColor: Material.color(Material.Orange, Material.Shade800)
-    slipAngle.excessiveColor: Material.color(Material.Red, Material.Shade700)
+    slipAngle.optimalColor: Material.color(Material.Green, Material.Shade400)
+    slipAngle.mildColor: Material.color(Material.Amber, Material.Shade300)
+    slipAngle.highColor: Material.color(Material.Orange, Material.Shade400)
+    slipAngle.excessiveColor: Material.color(Material.Red, Material.Shade400)
 
     Converter {
         id: converterBrake

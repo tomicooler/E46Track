@@ -51,8 +51,8 @@ private:
   double m_startAngle{250.0}; // Qt deg (0 = 3 o'clock, CCW positive)
   double m_spanAngle{-140.0}; // Negative = clockwise upward on left side
   double m_strokeWidth{0.0};  // 0 = auto-scale with item size
-  QColor m_backgroundColor{QColor(210, 214, 222, 200)};
-  QColor m_indicatorColor{QStringLiteral("#E7222E")};
+  QColor m_backgroundColor{QColor(56, 61, 71, 218)};
+  QColor m_indicatorColor{QStringLiteral("#FF3B47")};
 };
 
 #endif // ARCPEDALITEM_H

@@ -10,7 +10,7 @@ Rectangle {
     width: 200
     height: 16
     radius: height / 2
-    color: Qt.rgba(0.86, 0.88, 0.90, 0.78)
+    color: Qt.rgba(0.220, 0.239, 0.278, 0.855)
 
     Label {
         id: oversteerLabel

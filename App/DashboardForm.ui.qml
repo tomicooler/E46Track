@@ -127,14 +127,14 @@ Rectangle {
             width: speedLabelItem.implicitWidth + 20
             height: speedLabelItem.implicitHeight + 8
             radius: height / 2
-            color: Qt.rgba(0.86, 0.88, 0.90, 0.78)
+            color: Qt.rgba(0.220, 0.239, 0.278, 0.855)
 
             Label {
                 id: speedLabelItem
                 anchors.centerIn: parent
                 font.bold: true
                 font.pointSize: (gaugeArea.minSize / 26) > 6 ? (gaugeArea.minSize / 26) : 6
-                color: "#0093D5"
+                color: "#29B6F6"
                 text: qsTr("0 km/h")
             }
         }

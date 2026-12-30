@@ -18,7 +18,9 @@ Rectangle {
         width: wheel.border.width
         height: wheel.border.width
         radius: width / 2
-        color: "black"
+        color: "#0D0F12"
+        border.width: Math.max(2, width * 0.14)
+        border.color: Qt.rgba(0.220, 0.239, 0.278, 0.855)
         antialiasing: true
 
         anchors.top: parent.top
@@ -40,13 +42,13 @@ Rectangle {
         width: label.implicitWidth + 10
         height: label.implicitHeight + 4
         radius: height / 2
-        color: Qt.rgba(0.86, 0.88, 0.90, 0.78)
+        color: Qt.rgba(0.220, 0.239, 0.278, 0.855)
         antialiasing: true
 
         Label {
             id: label
             anchors.centerIn: parent
-            color: "#1A1D24"
+            color: "#F0F4F8"
             font.bold: true
             font.pointSize: (wheel.width / 24) > 4 ? (wheel.width / 24) : 4
             antialiasing: true

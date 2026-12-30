@@ -70,10 +70,11 @@ private:
   bool m_showThrottle{true};
   bool m_showBrake{true};
 
-  // Classic BMW M palette: Light Blue (Speed), Darker Blue (Throttle), Red (Brake)
-  QColor m_speedColor{QStringLiteral("#0093D5")};
-  QColor m_throttleColor{QStringLiteral("#1C57B8")};
-  QColor m_brakeColor{QStringLiteral("#E7222E")};
+  // High-contrast BMW M palette on dark translucent backdrop:
+  // Light Blue (Speed), Cobalt Blue (Throttle), Red (Brake)
+  QColor m_speedColor{QStringLiteral("#29B6F6")};
+  QColor m_throttleColor{QStringLiteral("#4C8DFF")};
+  QColor m_brakeColor{QStringLiteral("#FF3B47")};
 };
 
 #endif // TELEMETRYCHARTITEM_H

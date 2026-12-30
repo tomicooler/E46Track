@@ -13,11 +13,11 @@ SlipAngleForm {
     property double angle: 0.0
     property bool active: false
 
-    property color optimalColor: "#2E7D32"
-    property color mildColor: "#F9A825"
-    property color highColor: "#F57C00"
-    property color excessiveColor: "#D32F2F"
-    property color inactiveColor: "#888888"
+    property color optimalColor: "#66BB6A"
+    property color mildColor: "#FFD54F"
+    property color highColor: "#FFA726"
+    property color excessiveColor: "#EF5350"
+    property color inactiveColor: "#A0A8B4"
 
     function updateDisplay() {
         if (!active) {

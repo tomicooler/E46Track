@@ -195,10 +195,10 @@ void TelemetryChartItem::paint(QPainter *painter) {
   const double penWidth = std::clamp(bounds.height() * 0.018, 1.8, 3.0);
   const double padX = std::clamp(bounds.width() * 0.025, 6.0, 12.0);
 
-  // Soft frosted-gray rounded backdrop so traces and labels stay legible when
-  // exported as a transparent PNG sequence over track video.
+  // Unified dark smoked-gray translucent backdrop so traces and labels stay
+  // legible over both dark cabin and bright outdoor track video.
   painter->setPen(Qt::NoPen);
-  painter->setBrush(QColor(220, 224, 230, 198));
+  painter->setBrush(QColor(56, 61, 71, 218));
   painter->drawRoundedRect(bounds, 8.0, 8.0);
 
   const double fontPx =
