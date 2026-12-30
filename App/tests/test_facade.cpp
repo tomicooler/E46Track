@@ -104,6 +104,31 @@ private slots:
     QCOMPARE(speedSpy.count(), 1);
   }
 
+  void gpsSpeedDisabledWhenDmeSpeedOrPtCanEnabled() {
+    Facade facade;
+    // Default K-Line mode with DME speed polling off -> GPS speed enabled
+    QVERIFY(facade.useGpsSpeed());
+
+    // Enabling DME speed polling suppresses GPS speed overwrites
+    facade.setSpeedFrequency(1);
+    QVERIFY(!facade.useGpsSpeed());
+
+    facade.setSpeedFrequency(2);
+    QVERIFY(!facade.useGpsSpeed());
+
+    // Turning DME speed polling back off re-enables GPS speed
+    facade.setSpeedFrequency(0);
+    QVERIFY(facade.useGpsSpeed());
+
+    // PT-CAN mode always suppresses GPS speed regardless of speedFrequency
+    facade.setMode(Facade::PtCanStn);
+    QVERIFY(!facade.useGpsSpeed());
+
+    // Switching back to K-Line restores GPS speed when DME speed is off
+    facade.setMode(Facade::KlineDs2);
+    QVERIFY(facade.useGpsSpeed());
+  }
+
   void allDisabledRequestersDoNotHangAndResumeWhenReenabled() {
     Facade facade;
     facade.setDelay(0);

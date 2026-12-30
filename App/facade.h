@@ -91,6 +91,7 @@ public:
   int dscSteeringAngleFrequency() const;
   int dscBrakeYawLatgFrequency() const;
   bool hasLocation() const;
+  bool useGpsSpeed() const;
 
 signals:
   void sendData(const QByteArray &data);

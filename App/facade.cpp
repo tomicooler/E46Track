@@ -151,6 +151,8 @@ int Facade::dscBrakeYawLatgFrequency() const {
 
 bool Facade::hasLocation() const { return m_hasLocation; }
 
+bool Facade::useGpsSpeed() const { return location.useGpsSpeed(); }
+
 void Facade::dataReceived(const QByteArray &data) {
   if (!m_connected)
     return;
@@ -418,10 +420,10 @@ void Facade::resumeIfIdle() {
 }
 
 void Facade::updateGpsSpeedSource() {
-  // Prefer high-rate PT-CAN front wheel speed (or explicit K-Line speed
+  // Prefer high-rate PT-CAN front wheel speed (or explicit K-Line DME speed
   // polling) over 1 Hz GPS GroundSpeed so GPS updates keep logging coordinates
-  // without introducing 1 Hz spikes into model->speed().
-  location.setUseGpsSpeed(m_mode != PtCanStn && m_speedFrequency == 0);
+  // without overwriting vehicle speed in model->speed().
+  location.setUseGpsSpeed(m_mode != PtCanStn && m_speedFrequency <= 0);
 }
 
 void Facade::updateImuRunningState() {

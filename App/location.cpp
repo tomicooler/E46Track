@@ -1,5 +1,8 @@
 #include "location.h"
 
+#include <cmath>
+#include <utility>
+
 #include <QDebug>
 #include <QGuiApplication>
 #if QT_CONFIG(permissions)
@@ -7,8 +10,15 @@
 #endif
 
 Location::Location(const std::shared_ptr<Model> &model, QObject *parent)
-    : QObject(parent), model(model),
-      source(QGeoPositionInfoSource::createDefaultSource(nullptr)) {
+    : Location(model,
+               std::unique_ptr<QGeoPositionInfoSource>(
+                   QGeoPositionInfoSource::createDefaultSource(nullptr)),
+               parent) {}
+
+Location::Location(const std::shared_ptr<Model> &model,
+                   std::unique_ptr<QGeoPositionInfoSource> positionSource,
+                   QObject *parent)
+    : QObject(parent), model(model), source(std::move(positionSource)) {
   if (!source) {
     qDebug() << "no location service was available";
     return;
@@ -16,10 +26,14 @@ Location::Location(const std::shared_ptr<Model> &model, QObject *parent)
 
   connect(source.get(), &QGeoPositionInfoSource::positionUpdated, this,
           &Location::positionUpdated);
-  source->setUpdateInterval(source->minimumUpdateInterval());
+  // 0 ms requests updates as fast as the provider delivers them (native 1 Hz
+  // internal GNSS, or 10-25 Hz when using an external/mock GNSS provider).
+  source->setUpdateInterval(0);
+  // Prefer satellite fixes so cellular/WiFi network locations do not introduce
+  // coarse position jumps when mobile data is enabled (OS A-GPS still works).
+  // Qt automatically falls back to supported methods if satellite is absent.
   source->setPreferredPositioningMethods(
-      QGeoPositionInfoSource::AllPositioningMethods); // satellite as soon as
-                                                      // available
+      QGeoPositionInfoSource::SatellitePositioningMethods);
 
 #if QT_CONFIG(permissions)
   QLocationPermission locationPermission;
@@ -89,9 +103,15 @@ void Location::positionUpdated(const QGeoPositionInfo &pos) {
     }
   }
   if (pos.hasAttribute(QGeoPositionInfo::Direction)) {
-    model->setBearing(pos.attribute(QGeoPositionInfo::Direction));
+    const qreal direction = pos.attribute(QGeoPositionInfo::Direction);
+    if (std::isfinite(direction)) {
+      model->setBearing(direction);
+    }
   }
   if (m_useGpsSpeed && pos.hasAttribute(QGeoPositionInfo::GroundSpeed)) {
-    model->setSpeed(pos.attribute(QGeoPositionInfo::GroundSpeed) * 3.6);
+    const qreal speedMps = pos.attribute(QGeoPositionInfo::GroundSpeed);
+    if (std::isfinite(speedMps) && speedMps >= 0.0) {
+      model->setSpeed(speedMps * 3.6);
+    }
   }
 }
