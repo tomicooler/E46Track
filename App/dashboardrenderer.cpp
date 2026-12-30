@@ -311,6 +311,17 @@ void paintSlipAnglePill(QPainter *painter, const QRectF &rect, double slipAngle,
   painter->restore();
 }
 
+QString formatElapsedMs(qint64 ms) {
+  const qint64 clamped = std::max<qint64>(0, ms);
+  const qint64 minutes = (clamped / 60000) % 60;
+  const qint64 seconds = (clamped / 1000) % 60;
+  const qint64 millis = clamped % 1000;
+  return QStringLiteral("%1:%2.%3")
+      .arg(minutes, 2, 10, QLatin1Char('0'))
+      .arg(seconds, 2, 10, QLatin1Char('0'))
+      .arg(millis, 3, 10, QLatin1Char('0'));
+}
+
 } // namespace
 
 void DashboardRenderer::warmUpFontCache(const QFont &baseFont) {
@@ -356,21 +367,19 @@ DashboardRenderer::buildHistorySlice(const QList<Model::Data> &sequence,
   return out;
 }
 
-QImage DashboardRenderer::renderFrame(
-    const Config &config, const Model::Data &data,
-    const QList<TelemetrySample> &historySamples) {
-  const int width = std::max(64, config.width);
-  const int height = std::max(64, config.height);
+void DashboardRenderer::paint(QPainter *painter, const Config &config,
+                              const Model::Data &data,
+                              const QList<TelemetrySample> &historySamples) {
+  if (!painter || config.width < 64 || config.height < 64) {
+    return;
+  }
 
-  QImage img(width, height, QImage::Format_ARGB32_Premultiplied);
-  img.fill(Qt::transparent);
+  painter->save();
+  painter->setRenderHint(QPainter::Antialiasing, true);
+  painter->setRenderHint(QPainter::TextAntialiasing, true);
 
-  QPainter painter(&img);
-  painter.setRenderHint(QPainter::Antialiasing, true);
-  painter.setRenderHint(QPainter::TextAntialiasing, true);
-
-  const double W = static_cast<double>(width);
-  const double H = static_cast<double>(height);
+  const double W = static_cast<double>(config.width);
+  const double H = static_cast<double>(config.height);
   const bool sideBySide = config.chartVisible && config.horizontalLayout;
   const double sideGap = 12.0;
   const double sideGaugeSize =
@@ -414,12 +423,12 @@ QImage DashboardRenderer::renderFrame(
   const QRectF latgRect(wheelCenterX - rpmW * 0.5,
                         rpmRect.bottom() + rpmH * 0.4, rpmW, rpmH);
 
-  const bool slipVisible = config.hasYaw;
+  const bool slipVisible = config.slipAngleVisible && config.hasYaw;
   const double slipTop =
       (config.hasLatg ? latgRect.bottom() : rpmRect.bottom()) + rpmH * 0.35;
   const QRectF slipRect(wheelCenterX - rpmW * 0.5, slipTop, rpmW, rpmH);
 
-  // Compute chart rect using the exact cluster bounds from DashboardForm.ui.qml
+  // Telemetry chart
   if (config.chartVisible) {
     QRectF chartRect;
     if (sideBySide) {
@@ -437,66 +446,87 @@ QImage DashboardRenderer::renderFrame(
     const qint64 windowMs =
         static_cast<qint64>(config.chartWindowSeconds) * 1000;
     const qint64 endTs =
-        historySamples.isEmpty() ? data.timestamp : historySamples.last().timestampMs;
-    TelemetryChartItem::paintChart(&painter, chartRect, historySamples,
-                                   windowMs, endTs, config.hasSpeed, true,
+        historySamples.isEmpty() ? data.timestamp
+                                 : historySamples.last().timestampMs;
+    TelemetryChartItem::paintChart(painter, chartRect, historySamples, windowMs,
+                                   endTs, config.hasSpeed, true,
                                    config.hasBrake, kSpeedBlue, kThrottleBlue,
                                    kBrakeRed);
   }
 
   // Yaw indicator ring
   if (config.hasYaw) {
-    paintYawIndicator(&painter, yawRect, -data.yaw, config.baseFont);
+    paintYawIndicator(painter, yawRect, -data.yaw, config.baseFont);
   }
 
   // Brake arc (left) & Throttle arc (right)
   if (config.hasBrake) {
     const double brakePos = mapLinear(data.brake, -0.07, 105.0, 0.0, 1.0);
-    ArcPedalItem::paintArc(&painter, arcRect, brakePos, 225.0, -90.0, 0.0,
+    ArcPedalItem::paintArc(painter, arcRect, brakePos, 225.0, -90.0, 0.0,
                            kDarkGray, kBrakeRed);
   }
   const double throttlePos = mapLinear(data.throttle, 0.75, 3.94, 0.0, 1.0);
-  ArcPedalItem::paintArc(&painter, arcRect, throttlePos, -45.0, 90.0, 0.0,
+  ArcPedalItem::paintArc(painter, arcRect, throttlePos, -45.0, 90.0, 0.0,
                          kDarkGray, kThrottleBlue);
 
   // Steering wheel
-  paintSteeringWheel(&painter, wheelRect, -data.steeringAngle, config.baseFont);
+  paintSteeringWheel(painter, wheelRect, -data.steeringAngle, config.baseFont);
 
   // RPM, Lateral G, Slip Angle bars
-  paintRpmBar(&painter, rpmRect, data.rpm, config.baseFont);
+  paintRpmBar(painter, rpmRect, data.rpm, config.baseFont);
   if (config.hasLatg) {
-    paintLatGBar(&painter, latgRect, data.latg, config.baseFont);
+    paintLatGBar(painter, latgRect, data.latg, config.baseFont);
   }
   if (slipVisible) {
     const double slipAngle = SlipAngle::calculate(
         data.steeringAngle, data.yaw, data.speed, config.steeringRatio);
     const bool slipActive = data.speed >= 15.0;
-    paintSlipAnglePill(&painter, slipRect, slipAngle, slipActive,
+    paintSlipAnglePill(painter, slipRect, slipAngle, slipActive,
                        config.baseFont);
   }
 
-  // Speed pill when chart is hidden and speed is available
-  if (!config.chartVisible && config.hasSpeed) {
+  // Speed or elapsed-time pill when chart is hidden
+  const bool showPill =
+      !config.chartVisible && (config.hasSpeed || !config.hideSpeedWhenDisabled);
+  if (showPill) {
     const double fontPt = std::max(6.0, minSize / 26.0);
     const QFont speedFont = makeBoldFont(config.baseFont, fontPt);
-    const QString speedText =
-        QStringLiteral("%1 km/h").arg(static_cast<int>(data.speed));
+    const QString pillText =
+        config.hasSpeed
+            ? QStringLiteral("%1 km/h").arg(static_cast<int>(data.speed))
+            : formatElapsedMs(config.elapsedMs);
     const QFontMetricsF fm(speedFont);
-    const double pillW = fm.horizontalAdvance(speedText) + 20.0;
+    const double pillW = fm.horizontalAdvance(pillText) + 20.0;
     const double pillH = fm.height() + 8.0;
     const double topAnchor =
         slipVisible ? slipRect.bottom()
                     : (config.hasLatg ? latgRect.bottom() : rpmRect.bottom());
     const QRectF pillRect(wheelCenterX - pillW * 0.5, topAnchor + rpmH * 0.45,
                           pillW, pillH);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(kDarkGray);
-    painter.drawRoundedRect(pillRect, pillH * 0.5, pillH * 0.5);
-    painter.setFont(speedFont);
-    painter.setPen(kSpeedBlue);
-    painter.drawText(pillRect, Qt::AlignCenter, speedText);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(kDarkGray);
+    painter->drawRoundedRect(pillRect, pillH * 0.5, pillH * 0.5);
+    painter->setFont(speedFont);
+    painter->setPen(kSpeedBlue);
+    painter->drawText(pillRect, Qt::AlignCenter, pillText);
   }
 
+  painter->restore();
+}
+
+QImage DashboardRenderer::renderFrame(
+    const Config &config, const Model::Data &data,
+    const QList<TelemetrySample> &historySamples) {
+  Config normalized = config;
+  normalized.width = std::max(64, config.width);
+  normalized.height = std::max(64, config.height);
+
+  QImage img(normalized.width, normalized.height,
+             QImage::Format_ARGB32_Premultiplied);
+  img.fill(Qt::transparent);
+
+  QPainter painter(&img);
+  paint(&painter, normalized, data, historySamples);
   painter.end();
   return img;
 }

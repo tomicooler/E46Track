@@ -8,6 +8,8 @@
 #include "model.h"
 #include "telemetryhistory.h"
 
+class QPainter;
+
 class DashboardRenderer {
 public:
   struct Config {
@@ -16,9 +18,12 @@ public:
     bool chartVisible{true};
     bool horizontalLayout{false};
     bool hasSpeed{true};
+    bool hideSpeedWhenDisabled{true};
     bool hasBrake{true};
     bool hasYaw{true};
     bool hasLatg{true};
+    bool slipAngleVisible{true};
+    qint64 elapsedMs{0};
     double steeringRatio{SlipAngle::kDefaultSteeringRatio};
     int chartWindowSeconds{TelemetryHistory::kDefaultWindowSeconds};
     QFont baseFont;
@@ -34,7 +39,13 @@ public:
   buildHistorySlice(const QList<Model::Data> &sequence, int currentIndex,
                     qint64 windowMs);
 
-  // Thread-safe offscreen QPainter render matching DashboardForm.ui.qml.
+  // Single-source-of-truth QPainter implementation used by both the live/replay
+  // DashboardItem QQuickPaintedItem and multi-threaded offscreen video export.
+  static void paint(QPainter *painter, const Config &config,
+                    const Model::Data &data,
+                    const QList<TelemetrySample> &historySamples);
+
+  // Thread-safe offscreen render to a transparent ARGB32_Premultiplied QImage.
   static QImage renderFrame(const Config &config, const Model::Data &data,
                             const QList<TelemetrySample> &historySamples);
 };

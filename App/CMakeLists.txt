@@ -58,8 +58,8 @@ add_library(e46track_core STATIC
   facade.cpp
   facade.h
   requester.h
-  converter.cpp
-  converter.h
+  dashboarditem.cpp
+  dashboarditem.h
   dashboardrenderer.cpp
   dashboardrenderer.h
   datalogger.cpp

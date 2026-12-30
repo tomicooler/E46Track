@@ -3,6 +3,7 @@
 #include <QtTest>
 
 #include "arcpedalitem.h"
+#include "dashboarditem.h"
 #include "telemetrychartitem.h"
 #include "telemetryhistory.h"
 
@@ -131,6 +132,57 @@ private slots:
       }
     }
     QVERIFY(pedalHasOpaquePixel);
+  }
+
+  void paintsUnifiedDashboardItemLiveAndNoChartElapsedPill() {
+    Model model;
+    model.setSpeed(176.0);
+    model.setThrottle(2.0);
+    model.setBrake(15.0);
+    model.setRpm(4590.0);
+    model.setSteeringAngle(-12.0);
+    model.setYaw(-5.0);
+    model.setLatg(0.35);
+
+    TelemetryHistory history;
+    history.setWindowSeconds(10);
+    history.append(1000, 170.0, 2.0, 10.0);
+    history.append(2000, 176.0, 2.1, 15.0);
+
+    DashboardItem dash;
+    dash.setWidth(640);
+    dash.setHeight(320);
+    dash.setModel(&model);
+    dash.setHistory(&history);
+    dash.setHorizontalLayout(true);
+    dash.setChartVisible(true);
+
+    QImage img(640, 320, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter p(&img);
+    dash.paint(&p);
+    p.end();
+
+    int opaquePixels = 0;
+    for (int y = 0; y < img.height(); ++y) {
+      for (int x = 0; x < img.width(); ++x) {
+        if (img.pixelColor(x, y).alpha() > 0) {
+          ++opaquePixels;
+        }
+      }
+    }
+    QVERIFY(opaquePixels > 5000);
+
+    // Verify no-chart elapsed pill path renders cleanly too
+    dash.setChartVisible(false);
+    dash.setKmphDisabled(true);
+    dash.setHideSpeedWhenDisabled(false);
+    dash.setElapsed(75432);
+    img.fill(Qt::transparent);
+    QPainter p2(&img);
+    dash.paint(&p2);
+    p2.end();
+    QVERIFY(img.pixelColor(0, 0).alpha() == 0);
   }
 };
 

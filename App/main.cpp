@@ -9,7 +9,7 @@
 #include "tcpinterface.h"
 
 #include "arcpedalitem.h"
-#include "converter.h"
+#include "dashboarditem.h"
 #include "facade.h"
 #include "model.h"
 #include "replaymodel.h"
@@ -31,7 +31,6 @@ int main(int argc, char *argv[]) {
 
   qmlRegisterType<Facade>("com.tomicooler.e46track", 1, 0, "Facade");
   qmlRegisterType<Model>("com.tomicooler.e46track", 1, 0, "Model");
-  qmlRegisterType<Converter>("com.tomicooler.e46track", 1, 0, "Converter");
   qmlRegisterType<DataLogger>("com.tomicooler.e46track", 1, 0, "DataLogger");
   qmlRegisterType<ReplayModel>("com.tomicooler.e46track", 1, 0, "ReplayModel");
   qmlRegisterType<TelemetryHistory>("com.tomicooler.e46track", 1, 0,
@@ -39,6 +38,7 @@ int main(int argc, char *argv[]) {
   qmlRegisterType<TelemetryChartItem>("com.tomicooler.e46track", 1, 0,
                                       "TelemetryChart");
   qmlRegisterType<ArcPedalItem>("com.tomicooler.e46track", 1, 0, "ArcPedal");
+  qmlRegisterType<DashboardItem>("com.tomicooler.e46track", 1, 0, "Dashboard");
 
   app.setOrganizationName("E46Track");
   app.setOrganizationDomain("com.tomicooler.bmw");

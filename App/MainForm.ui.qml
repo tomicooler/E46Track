@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import com.tomicooler.e46track 1.0
 
 Page {
     property alias startTimeLabel: startTimeLabel
