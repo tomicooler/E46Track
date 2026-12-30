@@ -20,6 +20,15 @@ ReplayForm {
     }
 
     exporting: replaymodel.exporting
+    exportWidth: Math.max(200, Number(dashWidth.text) || 400)
+    exportHeight: !chartToggle.checked
+        ? exportWidth
+        : (useHorizontalLayout ? Math.round(exportWidth * 0.50) : Math.round(exportWidth * 1.18))
+
+    onCompactLandscapeChanged: {
+        pageFlickable.contentY = 0;
+        controlsFlickable.contentY = 0;
+    }
 
     onSteeringRatioChanged: {
         replaymodel.model.setSteeringRatio(steeringRatio);
@@ -204,8 +213,8 @@ ReplayForm {
             replaymodel.cancelExport();
         } else {
             replaymodel.startExport(
-                Math.round(dashboard.width),
-                Math.round(dashboard.height),
+                exportWidth,
+                exportHeight,
                 chartToggle.checked,
                 useHorizontalLayout);
         }
@@ -227,8 +236,4 @@ ReplayForm {
     dashboard.horizontalLayout: useHorizontalLayout
     dashboard.history: replaymodel.history
     dashboard.model: replaymodel.model
-    dashboard.width: Math.max(200, Number(dashWidth.text) || 400)
-    dashboard.height: !chartToggle.checked
-        ? dashboard.width
-        : (useHorizontalLayout ? Math.round(dashboard.width * 0.50) : Math.round(dashboard.width * 1.18))
 }
