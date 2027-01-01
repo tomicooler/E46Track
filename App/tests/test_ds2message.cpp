@@ -125,6 +125,37 @@ private slots:
     QVERIFY(buf.isEmpty());
   }
 
+  void resyncsAfterNoiseByteBeforeRealDscResponse() {
+    DS2Parser parser;
+    // Leading noise byte before a 17-byte DSC response (0xB8 = 184).
+    // Without ECU prefix validation, the parser misread 0xB8 as a 184-byte
+    // 1-byte-ECU packet length and stalled until responseTimeout().
+    const QByteArray dscResp =
+        QByteArray::fromHex("b8f1290c6201f5010110dd8180810000b7");
+    QByteArray buf = QByteArray::fromHex("00ff") + dscResp;
+    const auto msg = parser.parse(buf);
+    QVERIFY(msg.has_value());
+    QCOMPARE(msg->ecu, QByteArray::fromHex("b8f129"));
+    QCOMPARE(msg->data.size(), 12);
+    QVERIFY(buf.isEmpty());
+  }
+
+  void preservesFragmentedDscHeaderAfterNoiseByte() {
+    DS2Parser parser;
+    const QByteArray dscResp =
+        QByteArray::fromHex("b8f1290c6201f5010110dd8180810000b7");
+    QByteArray buf = QByteArray::fromHex("00") + dscResp.left(2);
+    QVERIFY(!parser.parse(buf).has_value());
+    QCOMPARE(buf, dscResp.left(2));
+
+    buf.append(dscResp.mid(2));
+    const auto msg = parser.parse(buf);
+    QVERIFY(msg.has_value());
+    QCOMPARE(msg->ecu, QByteArray::fromHex("b8f129"));
+    QCOMPARE(msg->data.size(), 12);
+    QVERIFY(buf.isEmpty());
+  }
+
   void longEcuLargeLengthDoesNotOverflowUint8() {
     DS2Parser parser;
     // 3-byte ECU + length 0xfc (252) -> packetSize 257 (must NOT wrap to 1)

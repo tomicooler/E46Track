@@ -13,44 +13,38 @@ namespace {
 constexpr int kCanSnapshotIntervalMs = 20; // 50 Hz CSV pacing for PT-CAN mode
 
 enum RequesterIndex : size_t {
-  DscSteeringAngle = 0,
-  DmeThrottleAndRpm = 1,
-  DscBrakeYawLatg = 2,
-  DmeSpeed = 3,
-  DscOffsets = 4,
+  DmeThrottleAndRpm = 0,
+  DmeSpeed = 1,
+  DscOffsets = 2,
+  DscSteeringAngle = 3,
+  DscBrakeYawLatg = 4,
 };
 
-bool isResponse(const DS2Message &message) {
-  return message.data.startsWith(QByteArray::fromHex("a0")) ||
-         message.ecu.startsWith(QByteArray::fromHex("b8f129"));
+bool isExpectedResponse(const DS2Message &request, const DS2Message &message) {
+  if (request.ecu == QByteArray::fromHex("12")) {
+    return message.ecu == QByteArray::fromHex("12") &&
+           message.data.startsWith(QByteArray::fromHex("a0"));
+  }
+  if (request.ecu == QByteArray::fromHex("b829f1")) {
+    return message.ecu == QByteArray::fromHex("b8f129");
+  }
+  return false;
 }
 
 } // namespace
 
 Facade::Facade(QObject *parent)
     : QObject(parent), m_model(std::make_shared<Model>()),
-      // Interleave DSC (0x29) and DME (0x12) requests to minimize back-to-back
-      // hits on the same ECU and give each ECU turnaround breathing room.
+      // Keep DME (0x12) and DSC (0x29) requests grouped to minimize ECU
+      // protocol switching on bridged Pins 7 & 8, and ensure DSC offsets
+      // (21 02) runs before steering/brake queries on initial connect.
       requesters{
-          Requester{DS2Message{QByteArray::fromHex("b829f1"),
-                               QByteArray::fromHex("2201f5")},
-                    {std::make_shared<SteeringAngle>()},
-                    m_model,
-                    m_dscSteeringAngleFrequency,
-                    quint8{12}},
           Requester{DS2Message{QByteArray::fromHex("12"),
                                QByteArray::fromHex("0b03")},
                     {std::make_shared<Throttle>(), std::make_shared<RPM>()},
                     m_model,
                     m_throttleAndRPMFrequency,
                     quint8{36}},
-          Requester{DS2Message{QByteArray::fromHex("b829f1"),
-                               QByteArray::fromHex("2106")},
-                    {std::make_shared<Brake>(), std::make_shared<Yaw>(),
-                     std::make_shared<LatG>()},
-                    m_model,
-                    m_dscBrakeYawLatgFrequency,
-                    quint8{15}},
           Requester{DS2Message{QByteArray::fromHex("12"),
                                QByteArray::fromHex("0b13")},
                     {std::make_shared<Speed>()},
@@ -62,10 +56,26 @@ Facade::Facade(QObject *parent)
                     {}, // DSC offsets, must be sent
                     m_model,
                     m_dscOffsetsFrequency,
-                    quint8{12}}},
+                    quint8{12}},
+          Requester{DS2Message{QByteArray::fromHex("b829f1"),
+                               QByteArray::fromHex("2201f5")},
+                    {std::make_shared<SteeringAngle>()},
+                    m_model,
+                    m_dscSteeringAngleFrequency,
+                    quint8{12}},
+          Requester{DS2Message{QByteArray::fromHex("b829f1"),
+                               QByteArray::fromHex("2106")},
+                    {std::make_shared<Brake>(), std::make_shared<Yaw>(),
+                     std::make_shared<LatG>()},
+                    m_model,
+                    m_dscBrakeYawLatgFrequency,
+                    quint8{15}}},
       location(m_model), m_imu(m_model), m_hasLocation(location.hasLocation()) {
   logger()->setModel(m_model);
   logger()->setHasLocation(location.hasLocation());
+  m_requestTimer.setSingleShot(true);
+  connect(&m_requestTimer, &QTimer::timeout, this, &Facade::sendRequest);
+  responseTimer.setSingleShot(true);
   responseTimer.setInterval(std::chrono::milliseconds{m_responseTimeoutMs});
   connect(&responseTimer, &QTimer::timeout, this, &Facade::responseTimeout);
 
@@ -162,7 +172,7 @@ void Facade::dataReceived(const QByteArray &data) {
     return;
   }
 
-  if (index >= requesters.size())
+  if (!m_awaitingResponse || index >= requesters.size())
     return;
 
   buffer += data;
@@ -170,32 +180,35 @@ void Facade::dataReceived(const QByteArray &data) {
     buffer.clear();
   }
 
-  if (!buffer.isEmpty()) {
-    responseTimer.start();
-  }
+  while (const auto message = parser.parse(buffer)) {
+    if (isExpectedResponse(requesters.at(index).get_message(),
+                           message.value())) {
+      m_awaitingResponse = false;
+      responseTimer.stop();
+      buffer.clear();
 
-  do {
-    if (const auto message = parser.parse(buffer); message.has_value()) {
-      if (isResponse(message.value())) {
-        qint64 now = QDateTime::currentMSecsSinceEpoch();
-        setLatency(now - last_response);
-        last_response = now;
+      const qint64 now = QDateTime::currentMSecsSinceEpoch();
+      setLatency(now - last_response);
+      last_response = now;
 
-        requesters.at(index).processResponse(message.value());
+      requesters.at(index).processResponse(message.value());
 
-        chooseNextRequester();
-        QTimer::singleShot(delay(), this, &Facade::sendRequest);
+      chooseNextRequester();
+      if (index < requesters.size()) {
+        m_requestTimer.start(delay());
       }
-    } else {
       break;
     }
-  } while (buffer.size() > 0);
+  }
 }
 
 void Facade::sendRequest() {
-  if (m_mode == PtCanStn || index >= requesters.size())
+  if (!m_connected || m_mode == PtCanStn || index >= requesters.size())
     return;
 
+  m_requestTimer.stop();
+  buffer.clear();
+  m_awaitingResponse = true;
   responseTimer.start();
 
   emit sendData(requesters.at(index).get_message().serialized);
@@ -203,11 +216,13 @@ void Facade::sendRequest() {
 
 void Facade::connected() {
   m_connected = true;
+  m_awaitingResponse = false;
+  m_requestTimer.stop();
+  responseTimer.stop();
+  buffer.clear();
   m_history.clear();
   last_response = QDateTime::currentMSecsSinceEpoch();
   if (m_mode == PtCanStn) {
-    responseTimer.stop();
-    buffer.clear();
     m_canDirty = false;
     m_lastCanFrameMs = last_response;
     m_canLogTimer.start();
@@ -218,13 +233,17 @@ void Facade::connected() {
 
   m_canLogTimer.stop();
   updateImuRunningState();
-  index = -1;
+  index = static_cast<size_t>(-1);
   chooseNextRequester();
-  QTimer::singleShot(100, this, &Facade::sendRequest);
+  if (index < requesters.size()) {
+    m_requestTimer.start(100);
+  }
 }
 
 void Facade::disconnected() {
   m_connected = false;
+  m_awaitingResponse = false;
+  m_requestTimer.stop();
   responseTimer.stop();
   m_canLogTimer.stop();
   m_canDirty = false;
@@ -357,11 +376,11 @@ void Facade::setDscBrakeYawLatgFrequency(int dscBrakeYawLatgFrequency) {
 }
 
 void Facade::responseTimeout() {
-  if (m_mode == PtCanStn)
+  if (!m_connected || m_mode == PtCanStn || !m_awaitingResponse ||
+      index >= requesters.size())
     return;
 
   qDebug() << "response timeout, clearing buffer, retrying new request";
-  buffer.clear();
   sendRequest();
 }
 
@@ -394,6 +413,8 @@ bool Facade::hasEnabledRequester() const {
 void Facade::chooseNextRequester() {
   if (!hasEnabledRequester()) {
     index = requesters.size();
+    m_awaitingResponse = false;
+    m_requestTimer.stop();
     responseTimer.stop();
     return;
   }
@@ -415,7 +436,9 @@ void Facade::resumeIfIdle() {
       hasEnabledRequester()) {
     index = static_cast<size_t>(-1);
     chooseNextRequester();
-    QTimer::singleShot(delay(), this, &Facade::sendRequest);
+    if (index < requesters.size()) {
+      m_requestTimer.start(delay());
+    }
   }
 }
 

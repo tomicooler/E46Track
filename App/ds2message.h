@@ -33,13 +33,25 @@ public:
   std::optional<DS2Message> parse(QByteArray &data) {
     // [ECU ADDRESS] [LENGTH] [DATA1] [DATAN] [CHECKSUM]
     while (data.size() >= 3) {
-      const int ecuSize = [&]() -> int {
-        for (const auto &ecu : knownLongEcus) {
-          if (data.startsWith(ecu))
-            return ecu.size();
+      int ecuSize = 0;
+      for (const auto &ecu : knownLongEcus) {
+        if (data.startsWith(ecu)) {
+          ecuSize = ecu.size();
+          break;
         }
-        return 1;
-      }();
+      }
+      if (ecuSize == 0) {
+        if (knownShortEcus.contains(data.at(0))) {
+          ecuSize = 1;
+        } else {
+          // Discard unrecognized leading noise bytes immediately instead of
+          // misinterpreting the following byte (e.g. 0xB8 = 184 of a DSC
+          // frame) as a huge 1-byte ECU packet length and stalling until
+          // timeout.
+          data.remove(0, 1);
+          continue;
+        }
+      }
 
       if (data.size() < ecuSize + 1)
         return std::nullopt;
@@ -77,6 +89,7 @@ public:
   }
 
 private:
+  QList<char> knownShortEcus{static_cast<char>(0x12)};
   QList<QByteArray> knownLongEcus{QByteArray::fromHex("b829f1"),
                                   QByteArray::fromHex("b8f129")};
 };

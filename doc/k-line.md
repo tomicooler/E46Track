@@ -40,15 +40,15 @@ E46Track's `DS2Message` and `DS2Parser` handle two frame formats on the same bus
 
 ## 3. ECU Queries & Wire-Time Breakdown (`App/facade.cpp`)
 
-Requests are **interleaved** between DSC (`0x29`) and DME (`0x12`) so neither ECU is polled back-to-back, giving each ECU turnaround time while the other is queried:
+Requests are **grouped by ECU** (`DME 0x12` then `DSC 0x29`, with `DSC 21 02` offsets first on initial connect) to minimize DME↔DSC protocol switching on bridged Pins 7 & 8:
 
 | Order | Query | ECU | Request | Response | Total Bytes | Wire Time (9600 8E1) | Default Freq | Channels |
 |---:|---|---|---:|---:|---:|---:|---:|---|
-| 1 | `b8 29 f1 03 22 01 f5 b5` | DSC `0x29` | 8 B | 17 B | 25 B | **28.6 ms** | `1` | Steering angle (°) |
-| 2 | `12 05 0b 03 1f` | DME `0x12` | 5 B | 39 B | 44 B | **50.4 ms** | `1` | Throttle (V), RPM |
-| 3 | `b8 29 f1 02 21 06 45` | DSC `0x29` | 7 B | 20 B | 27 B | **30.9 ms** | `1` | Brake pressure (bar), Yaw (°/s), Lat G (g) |
-| 4 | `12 05 0b 13 0f` | DME `0x12` | 5 B | 94 B | 99 B | **113.4 ms** | `0` (off) | Vehicle speed (km/h) — GPS preferred by default |
-| 5 | `b8 29 f1 02 21 02 41` | DSC `0x29` | 7 B | 17 B | 24 B | **27.5 ms** | `20` | DSC offsets / keep-alive (prevents DSC session timeout) |
+| 1 | `12 05 0b 03 1f` | DME `0x12` | 5 B | 39 B | 44 B | **50.4 ms** | `1` | Throttle (V), RPM |
+| 2 | `12 05 0b 13 0f` | DME `0x12` | 5 B | 94 B | 99 B | **113.4 ms** | `0` (off) | Vehicle speed (km/h) — GPS preferred by default |
+| 3 | `b8 29 f1 02 21 02 41` | DSC `0x29` | 7 B | 17 B | 24 B | **27.5 ms** | `20` | DSC offsets / keep-alive (sent first before DSC reads) |
+| 4 | `b8 29 f1 03 22 01 f5 b5` | DSC `0x29` | 8 B | 17 B | 25 B | **28.6 ms** | `1` | Steering angle (°) |
+| 5 | `b8 29 f1 02 21 06 45` | DSC `0x29` | 7 B | 20 B | 27 B | **30.9 ms** | `1` | Brake pressure (bar), Yaw (°/s), Lat G (g) |
 
 - **3 default active queries combined**: **~110 ms pure wire time** (~9 Hz theoretical limit).
 - **Including ECU processing & turnaround (~15–30 ms per request)**: **~160–200 ms per full cycle (~5–6 Hz realistic single-K-Line ceiling)**.
@@ -75,7 +75,7 @@ Requests are **interleaved** between DSC (`0x29`) and DME (`0x12`) so neither EC
 
 - **Deep OBD / WiFi K+DCAN (`AdapterFramer::DeepObdKline`)**: Wraps each DS2 request in Ulrich Holeschak's `CanAdapterElm` 10-byte K-Line binary telegram (`00 02 12 C0 21 00 00 3C [len_hi] [len_lo] [payload] [sum8]`). See [doc/adapters.md](adapters.md).
 - **Raw K-Line (`AdapterFramer::RawKline`)**: Pass-through bytes for USB K+DCAN cables (`SerialInterface`) or transparent UART bridges (`ser2net` / `socat` / ESP32; see [doc/raw-kline-bridge.md](raw-kline-bridge.md)).
-- **Configurable inter-request delay**: Defaults to `10 ms` on USB serial and `0 ms` on Bluetooth/WiFi; persisted separately per transport and tunable in **Settings → Configuration** (`0–100 ms`).
+- **Configurable inter-request delay**: Defaults to `10 ms` across USB serial, Bluetooth, and WiFi (giving bridged Pin 7+8 ECUs bus-idle turnaround headroom); persisted separately per transport and tunable in **Settings → Configuration** (`0–100 ms`).
 - **Configurable response timeout**: Defaults to `500 ms` (`100–5000 ms`) with automatic buffer flush and retry.
 - **Transport tweaks**:
   - WiFi (`TCPInterface`) enables `TCP_NODELAY` (`QAbstractSocket::LowDelayOption`) to prevent Nagle + Delayed ACK stalls.

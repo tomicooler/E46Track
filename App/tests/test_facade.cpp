@@ -16,65 +16,133 @@ private slots:
     facade.connected();
     QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
 
-    // Interleaved order: DSC steering -> DME throttle+RPM -> DSC brake/yaw/latG
-    // -> (Speed disabled by default) -> DSC offsets (freq=20 fires on cycle 1).
-    const QByteArray steerReq = QByteArray::fromHex("b829f1032201f5b5");
-    const QByteArray steerResp =
-        QByteArray::fromHex("b8f1290c6201f5010110dd8180810000b7");
+    // Grouped order: DME throttle+RPM -> (Speed disabled by default) ->
+    // DSC offsets (freq=20 fires first on cycle 1 before steering/brake) ->
+    // DSC steering -> DSC brake/yaw/latG.
     const QByteArray dmeReq = QByteArray::fromHex("12050b031f");
     const QByteArray dmeResp = QByteArray::fromHex(
         "1227a01fe7036606d1094d01e940848c5f2e3c888181a1087100043b043300d000c100"
         "d3505be7");
-    const QByteArray brakeReq = QByteArray::fromHex("b829f102210645");
-    const QByteArray brakeResp =
-        QByteArray::fromHex("b8f1290f6106ff00c4dc228122acfe46fff8126f");
     const QByteArray offsetsReq = QByteArray::fromHex("b829f102210241");
     const QByteArray offsetsResp =
         QByteArray::fromHex("b8f1290c6102fb62f680fbc007640000b8");
+    const QByteArray steerReq = QByteArray::fromHex("b829f1032201f5b5");
+    const QByteArray steerResp =
+        QByteArray::fromHex("b8f1290c6201f5010110dd8180810000b7");
+    const QByteArray brakeReq = QByteArray::fromHex("b829f102210645");
+    const QByteArray brakeResp =
+        QByteArray::fromHex("b8f1290f6106ff00c4dc228122acfe46fff8126f");
 
-    // 1. DSC steering (K-Line echo must be ignored, then response parsed)
-    QCOMPARE(sendSpy.last().at(0).toByteArray(), steerReq);
-    facade.dataReceived(steerReq);
-    QCOMPARE(sendSpy.count(), 1);
-    QCOMPARE(facade.model()->steeringAngle(), 0.0);
-    facade.dataReceived(steerResp);
-    QVERIFY(qAbs(facade.model()->steeringAngle() - 184.365) < 0.001);
-
-    // 2. DME throttle+RPM (interleaved between DSC queries; delivered in chunks)
-    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
+    // 1. DME throttle+RPM (echo + fragmented response)
     QCOMPARE(sendSpy.last().at(0).toByteArray(), dmeReq);
     facade.dataReceived(dmeReq + dmeResp.left(10));
+    QCOMPARE(sendSpy.count(), 1);
     QCOMPARE(facade.model()->rpm(), 0.0);
     facade.dataReceived(dmeResp.mid(10));
     QCOMPARE(facade.model()->rpm(), 8167.0);
 
-    // 3. DSC brake/yaw/latG
+    // 2. First cycle sends DSC offsets (freq=20) before steering & brake
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), offsetsReq);
+    facade.dataReceived(offsetsResp);
+
+    // 3. DSC steering (K-Line echo must be ignored, then response parsed)
     QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 3, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), steerReq);
+    facade.dataReceived(steerReq);
+    QCOMPARE(sendSpy.count(), 3);
+    QCOMPARE(facade.model()->steeringAngle(), 0.0);
+    facade.dataReceived(steerResp);
+    QVERIFY(qAbs(facade.model()->steeringAngle() - 184.365) < 0.001);
+
+    // 4. DSC brake/yaw/latG
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 4, 500);
     QCOMPARE(sendSpy.last().at(0).toByteArray(), brakeReq);
     facade.dataReceived(brakeResp);
     QVERIFY(qAbs(facade.model()->brake() - 88.33) < 0.01);
 
-    // 4. First cycle sends DSC offsets (freq=20 fires on cycle 1)
-    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 4, 500);
-    QCOMPARE(sendSpy.last().at(0).toByteArray(), offsetsReq);
-    facade.dataReceived(offsetsResp);
-
     // Cycle wraps around and emits Model::updated()
     QCOMPARE(updatedSpy.count(), 1);
     QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 5, 500);
-    QCOMPARE(sendSpy.last().at(0).toByteArray(), steerReq);
-
-    // On cycle 2, DSC offsets (freq=20) is skipped -> wraps right after brake
-    facade.dataReceived(steerResp);
-    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 6, 500);
     QCOMPARE(sendSpy.last().at(0).toByteArray(), dmeReq);
+
+    // On cycle 2, DSC offsets (freq=20) is skipped -> DME -> steering -> brake
     facade.dataReceived(dmeResp);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 6, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), steerReq);
+    facade.dataReceived(steerResp);
     QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 7, 500);
     QCOMPARE(sendSpy.last().at(0).toByteArray(), brakeReq);
     facade.dataReceived(brakeResp);
     QCOMPARE(updatedSpy.count(), 2);
     QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 8, 500);
-    QCOMPARE(sendSpy.last().at(0).toByteArray(), steerReq);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), dmeReq);
+  }
+
+  void ignoresStaleCrossEcuAndDuplicateResponses() {
+    Facade facade;
+    facade.setDelay(0);
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+
+    const QByteArray dmeReq = QByteArray::fromHex("12050b031f");
+    const QByteArray dmeResp = QByteArray::fromHex(
+        "1227a01fe7036606d1094d01e940848c5f2e3c888181a1087100043b043300d000c100"
+        "d3505be7");
+    const QByteArray offsetsReq = QByteArray::fromHex("b829f102210241");
+    const QByteArray dscResp =
+        QByteArray::fromHex("b8f1290c6201f5010110dd8180810000b7");
+
+    facade.connected();
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), dmeReq);
+
+    // Stale DSC response while awaiting DME must be ignored
+    facade.dataReceived(dscResp);
+    QTest::qWait(30);
+    QCOMPARE(sendSpy.count(), 1);
+
+    // Two back-to-back DME responses in one chunk must only advance once
+    facade.dataReceived(dmeResp + dmeResp);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), offsetsReq);
+    QTest::qWait(30);
+    QCOMPARE(sendSpy.count(), 2);
+  }
+
+  void responseTimerStoppedDuringInterRequestDelay() {
+    Facade facade;
+    facade.setResponseTimeoutMs(100);
+    facade.setDelay(180);
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+
+    const QByteArray dmeResp = QByteArray::fromHex(
+        "1227a01fe7036606d1094d01e940848c5f2e3c888181a1087100043b043300d000c100"
+        "d3505be7");
+    const QByteArray offsetsReq = QByteArray::fromHex("b829f102210241");
+
+    facade.connected();
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
+
+    facade.dataReceived(dmeResp);
+    // After 130 ms (> 100 ms responseTimeoutMs, < 180 ms delay), no retry must
+    // have fired.
+    QTest::qWait(130);
+    QCOMPARE(sendSpy.count(), 1);
+
+    // Once delay elapses, the next requester (DSC offsets) is sent cleanly.
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), offsetsReq);
+  }
+
+  void disconnectCancelsPendingStartupRequest() {
+    Facade facade;
+    facade.setDelay(0);
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+
+    facade.connected();
+    facade.disconnected();
+    QTest::qWait(150);
+    QCOMPARE(sendSpy.count(), 0);
   }
 
   void responseTimeoutRetriesCurrentRequest() {

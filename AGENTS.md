@@ -11,7 +11,7 @@ Guidance for coding agents working on **E46Track**, a Qt 6 / QML real-time telem
   - `App/canframe.h`, `App/e46candecoder.h` — `CanFrame` and `E46CanDecoder` decoding 500 kbps E46 M3 PT-CAN frames (`0x316` RPM, `0x329` throttle mapped to 0.75–3.94 V, `0x1F0` front-wheel speed average, `0x1F5` steering angle).
   - `App/stncanprotocol.{h,cpp}` — STN11xx / STN21xx (OBDLink LX/MX+/SX/EX) AT/ST init handshake (`STFCP`/`STFAP`/`STM`), ASCII frame parser, and automatic `BUFFER FULL` recovery.
   - `App/imuprocessor.h`, `App/imusensor.{h,cpp}` — Pure 3D IMU calibration/projection/EMA filter (`ImuProcessor`) + `Qt6::Sensors` (`QGyroscope`/`QAccelerometer` at 50 Hz) bridge supplying mount-angle-invariant yaw rate, lateral G, and slip angle in PT-CAN mode (required on Android, optional on desktop).
-  - `App/facade.{h,cpp}` — Telemetry controller (`Facade`) supporting both K-Line DS2 interleaved polling (with configurable response timeout & inter-request delay) and `PtCanStn` mode (live gauge updates, phone IMU yaw/lat-G, GPS speed suppression, and 50 Hz `Model::updated()` CSV pacing).
+  - `App/facade.{h,cpp}` — Telemetry controller (`Facade`) supporting both K-Line DS2 polling (grouped DME/DSC order, strict single-in-flight state machine, configurable response timeout & inter-request delay) and `PtCanStn` mode (live gauge updates, phone IMU yaw/lat-G, GPS speed suppression, and 50 Hz `Model::updated()` CSV pacing).
   - `App/requester.h` — `Requester` frequency scheduling and response length validation.
   - `App/extractors.h` — Byte extractors (`SignedTwoByteExtractor`, `SignedTwoStepByteExtractor`) and `ModelUpdater` subclasses (`Throttle`, `RPM`, `Speed`, `SteeringAngle`, `Brake`, `Yaw`, `LatG`).
   - `App/adapterframer.h` — Outgoing adapter framing strategies (`RawKline` pass-through, `DeepObdKline` Ulrich Holeschak `CanAdapterElm` 10-byte K-Line binary telegram `000212c02100003c[len_hi][len_lo]` + payload + 8-bit sum checksum, and `StnPtCan` raw ASCII pass-through).
@@ -78,7 +78,7 @@ go run main.go
     - `b8 29 f1 02 21 02 41` -> 17-byte response (DSC offsets / keep-alive, default freq `20`)
     - `b8 29 f1 03 22 01 f5 b5` -> 17-byte response (Steering angle, default freq `1`)
     - `b8 29 f1 02 21 06 45` -> 20-byte response (Brake pressure, Yaw rate, Lat G, default freq `1`)
-- **Inter-request delay**: Configured in `App/Store.qml` / `App/Configuration.qml` and persisted via `Settings` (default `10` ms for `SerialInterface`, `0` ms for `TCPInterface` and `BluetoothInterface`).
+- **Inter-request delay**: Configured in `App/Store.qml` / `App/Configuration.qml` and persisted via `Settings` (default `10` ms across `SerialInterface`, `TCPInterface`, and `BluetoothInterface`).
 - **E46 OBD2 Pinout**: DME (`0x12`) is on OBD2 **Pin 7** and DSC MK60 (`0x29`) is on **Pin 8**; standard single K+DCAN cables bridge Pins 7 and 8 together. Optional PT-CAN mod routes 500 kbps PT-CAN High/Low to **Pins 6 & 14** (see `doc/pt-can.md`).
 - See `doc/k-line.md` and `doc/pt-can.md` for detailed protocol specs and architecture.
 

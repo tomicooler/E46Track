@@ -174,7 +174,9 @@ private:
   Location location;
   ImuSensor m_imu;
   bool m_connected{false};
+  bool m_awaitingResponse{false};
   bool m_hasLocation{false};
+  QTimer m_requestTimer;
   QTimer responseTimer;
 };
 
