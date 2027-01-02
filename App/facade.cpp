@@ -116,7 +116,9 @@ bool Facade::hasDscBrakeYawLatg() const {
   return m_mode == KlineDs2 && m_dscBrakeYawLatgFrequency > 0;
 }
 
-bool Facade::hasBrake() const { return hasDscBrakeYawLatg(); }
+bool Facade::hasBrake() const {
+  return hasDscBrakeYawLatg() || m_mode == PtCanStn;
+}
 
 bool Facade::hasYaw() const {
   return hasDscBrakeYawLatg() ||

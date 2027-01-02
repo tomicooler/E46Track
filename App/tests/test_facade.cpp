@@ -288,7 +288,7 @@ private slots:
     facade.setMode(Facade::PtCanStn);
     QVERIFY(facade.canMode());
     QVERIFY(!facade.hasDscBrakeYawLatg());
-    QVERIFY(!facade.hasBrake());
+    QVERIFY(facade.hasBrake());
     QCOMPARE(facade.hasYaw(), facade.usePhoneImu() && facade.imuAvailable());
     QCOMPARE(facade.hasLatg(), facade.hasYaw());
     QCOMPARE(modeSpy.count(), 1);
@@ -321,17 +321,18 @@ private slots:
 
     // Feed all 4 E46 PT-CAN IDs:
     //  0x316: RPM 3200 (LE 00 50)
-    //  0x329: Throttle 100% (0xFE -> 3.94 V)
+    //  0x329: Throttle 100% (0xFE -> 3.94 V) + Brake switch pressed (B6 = 0x01)
     //  0x1F0: FL 100 km/h (40 06) + FR 104 km/h (80 06) -> avg 102 km/h
     //  0x1F5: Steering +90 deg (d0 07)
     facade.dataReceived(
         QByteArrayLiteral("3160516005000000000\r"
-                          "3290078000000FE0000\r"
+                          "3290078000000FE0100\r"
                           "1F040068006800C800C\r"
                           "1F5D007000000000000\r"));
 
     QVERIFY(qAbs(facade.model()->rpm() - 3200.0) < 1e-6);
     QVERIFY(qAbs(facade.model()->throttle() - 3.94) < 1e-6);
+    QVERIFY(qAbs(facade.model()->brake() - 100.0) < 1e-6);
     QVERIFY(qAbs(facade.model()->speed() - 102.0) < 1e-6);
     QVERIFY(qAbs(facade.model()->steeringAngle() - 90.0) < 1e-6);
 
@@ -342,6 +343,7 @@ private slots:
     QCOMPARE(facade.history()->samples().size(), 1);
     QVERIFY(qAbs(facade.history()->samples().last().speedKmh - 102.0) < 1e-6);
     QVERIFY(qAbs(facade.history()->samples().last().throttlePct - 100.0) < 1e-6);
+    QVERIFY(qAbs(facade.history()->samples().last().brakeBar - 100.0) < 1e-6);
 
     facade.disconnected();
     QCOMPARE(sendSpy.last().at(0).toByteArray(), QByteArrayLiteral("\r"));

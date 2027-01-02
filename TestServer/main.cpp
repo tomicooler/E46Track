@@ -93,14 +93,16 @@ void attachStnCanHandler(QTcpSocket *socket) {
                        batch += encodeStnFrame(0x316, p);
                      }
 
-                     // 0x329 (DME2, 100 Hz): Throttle 0..100%
+                     // 0x329 (DME2, 100 Hz): Throttle 0..100% + brake switch
                      if (wants(0x329)) {
                        const double pct = 0.5 + 0.5 * std::sin(t * 0.7);
                        const quint8 raw =
                            static_cast<quint8>(std::lround(pct * 254.0));
+                       const bool brakeOn = pct < 0.2;
                        QByteArray p(8, '\0');
                        p[1] = static_cast<char>(0xB8); // ~90 C coolant
                        p[5] = static_cast<char>(raw);
+                       p[6] = static_cast<char>(brakeOn ? 0x01 : 0x00);
                        batch += encodeStnFrame(0x329, p);
                      }
 

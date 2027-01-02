@@ -13,7 +13,9 @@
 // Supported PT-CAN IDs:
 //   - 0x316 (DME1, ~100 Hz): Engine RPM in bytes 2..3 (LE) / 6.4
 //   - 0x329 (DME2, ~100 Hz): Throttle position in byte 5 (0x00..0xFE -> 0..100%)
-//                            mapped to E46Track's 0.75..3.94 V throttle scale
+//                            mapped to E46Track's 0.75..3.94 V throttle scale,
+//                            and binary brake pedal switch in byte 6 bit 0
+//                            (0x01 = pressed -> 100.0, 0x00 = released -> 0.0)
 //   - 0x1F0 (MK60, 50-100 Hz): 4 x 12-bit LE wheel speeds (/ 16.0 km/h);
 //                              averages front-left & front-right so RWD rear
 //                              wheelspin does not skew vehicle speed
@@ -30,6 +32,9 @@ public:
   static constexpr double kThrottleMinVolts = 0.75;
   static constexpr double kThrottleMaxVolts = 3.94;
   static constexpr double kSteeringAngleScale = 0.045;
+  // Binary brake switch mapped onto E46Track's 0..100 bar brake scale so the
+  // Dashboard brake arc, TelemetryChart lane, and Replay work seamlessly.
+  static constexpr double kBrakeSwitchPressedBar = 100.0;
 
   static std::optional<double> decodeRpm(const QByteArray &data) {
     if (data.size() < 4) {
@@ -48,6 +53,14 @@ public:
     const quint8 raw = static_cast<quint8>(data.at(5));
     const double fraction = std::clamp(static_cast<double>(raw) / 254.0, 0.0, 1.0);
     return kThrottleMinVolts + fraction * (kThrottleMaxVolts - kThrottleMinVolts);
+  }
+
+  static std::optional<double> decodeBrakeSwitch(const QByteArray &data) {
+    if (data.size() < 7) {
+      return std::nullopt;
+    }
+    const bool pressed = (static_cast<quint8>(data.at(6)) & 0x01u) != 0;
+    return pressed ? kBrakeSwitchPressedBar : 0.0;
   }
 
   static std::optional<double> decodeFrontWheelSpeedKmh(const QByteArray &data) {
@@ -92,12 +105,18 @@ public:
       }
       return false;
 
-    case kIdDme2Throttle:
+    case kIdDme2Throttle: {
+      bool decoded = false;
       if (const auto volts = decodeThrottleVoltage(frame.data)) {
         model.setThrottle(*volts);
-        return true;
+        decoded = true;
       }
-      return false;
+      if (const auto brake = decodeBrakeSwitch(frame.data)) {
+        model.setBrake(*brake);
+        decoded = true;
+      }
+      return decoded;
+    }
 
     case kIdAscWheelSpeeds:
       if (const auto kmh = decodeFrontWheelSpeedKmh(frame.data)) {

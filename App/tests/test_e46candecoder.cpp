@@ -52,6 +52,38 @@ private slots:
     QVERIFY(qAbs(model.throttle() - 3.94) < 1e-6);
   }
 
+  void decodesDme2BrakeSwitch() {
+    Model model;
+    // Brake released (B6 = 0x00)
+    QVERIFY(E46CanDecoder::decode(
+        CanFrame{E46CanDecoder::kIdDme2Throttle,
+                 QByteArray::fromHex("df4bb90500000000")},
+        model));
+    QVERIFY(qAbs(model.brake() - 0.0) < 1e-6);
+
+    // Brake pressed (B6 = 0x01) -> 100.0
+    QVERIFY(E46CanDecoder::decode(
+        CanFrame{E46CanDecoder::kIdDme2Throttle,
+                 QByteArray::fromHex("df4bb905007f0100")},
+        model));
+    QVERIFY(qAbs(model.brake() - E46CanDecoder::kBrakeSwitchPressedBar) < 1e-6);
+    QVERIFY(qAbs(model.throttle() - 2.345) < 1e-6);
+
+    // Other switch bits set (e.g. kickdown bit 2 = 0x04) without bit 0 -> off
+    QVERIFY(E46CanDecoder::decode(
+        CanFrame{E46CanDecoder::kIdDme2Throttle,
+                 QByteArray::fromHex("df4bb90500000400")},
+        model));
+    QVERIFY(qAbs(model.brake() - 0.0) < 1e-6);
+
+    // Bit 0 combined with other bits (0x05) -> pressed
+    QVERIFY(E46CanDecoder::decode(
+        CanFrame{E46CanDecoder::kIdDme2Throttle,
+                 QByteArray::fromHex("df4bb90500000500")},
+        model));
+    QVERIFY(qAbs(model.brake() - E46CanDecoder::kBrakeSwitchPressedBar) < 1e-6);
+  }
+
   void decodesFrontWheelSpeedAverageIgnoringRearWheelspin() {
     // FL = 100.0 km/h -> raw = 1600 = 0x0640 (with upper nibble flag 0xF0 -> 0xF6)
     // FR = 104.0 km/h -> raw = 1664 = 0x0680 (with upper nibble flag 0xA0 -> 0xA6)
