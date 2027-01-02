@@ -125,6 +125,13 @@ private slots:
                          QByteArray::fromHex("40f680a6800c800c")};
     QVERIFY(E46CanDecoder::decode(frame, model));
     QVERIFY(qAbs(model.speed() - 102.0) < 1e-6);
+
+    // Real stationary E46 M3 MK60 frame: 09 60 09 00 09 00 09 00
+    // (0x009 = 0.5625 km/h standstill floor must decode to 0.0 km/h)
+    const CanFrame stationary{E46CanDecoder::kIdAscWheelSpeeds,
+                              QByteArray::fromHex("0960090009000900")};
+    QVERIFY(E46CanDecoder::decode(stationary, model));
+    QVERIFY(qAbs(model.speed()) < 1e-6);
   }
 
   void decodesSteeringAngleSignMagnitude() {

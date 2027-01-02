@@ -39,6 +39,9 @@ public:
   static constexpr double kThrottleMinVolts = 0.75;
   static constexpr double kThrottleMaxVolts = 3.94;
   static constexpr double kSteeringAngleScale = 0.045;
+  // MK60 0x1F0 reports 0x009 (0.5625 km/h) per wheel at complete standstill;
+  // clamp raw values <= 9 to 0.0 so the speedometer reads 0 km/h when parked.
+  static constexpr quint16 kWheelSpeedStandstillRaw = 9;
   // Binary brake switch mapped onto E46Track's 0..100 bar brake scale so the
   // Dashboard brake arc, TelemetryChart lane, and Replay work seamlessly.
   static constexpr double kBrakeSwitchPressedBar = 100.0;
@@ -89,8 +92,12 @@ public:
     const quint16 frRaw =
         static_cast<quint16>(static_cast<quint8>(data.at(2))) |
         ((static_cast<quint16>(static_cast<quint8>(data.at(3))) & 0x0Fu) << 8);
-    const double flKmh = static_cast<double>(flRaw) / 16.0;
-    const double frKmh = static_cast<double>(frRaw) / 16.0;
+    const double flKmh = flRaw <= kWheelSpeedStandstillRaw
+                             ? 0.0
+                             : static_cast<double>(flRaw) / 16.0;
+    const double frKmh = frRaw <= kWheelSpeedStandstillRaw
+                             ? 0.0
+                             : static_cast<double>(frRaw) / 16.0;
     return (flKmh + frKmh) * 0.5;
   }
 
