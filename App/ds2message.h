@@ -58,7 +58,10 @@ public:
 
       const int atEcuSize = static_cast<quint8>(data.at(ecuSize));
 
-      if (ecuSize == 1 && atEcuSize < 3) {
+      // Valid DME (0x12) DS2 frames are at most 94 bytes (0x0b13 speed reply);
+      // rejecting > 100 prevents a stray 0x12 before a 0xB8 DSC header from
+      // stalling the parser waiting for 184 bytes.
+      if (ecuSize == 1 && (atEcuSize < 3 || atEcuSize > 100)) {
         data.remove(0, 1);
         continue;
       }

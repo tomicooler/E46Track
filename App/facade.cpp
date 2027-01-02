@@ -192,6 +192,13 @@ void Facade::dataReceived(const QByteArray &data) {
     buffer.clear();
   }
 
+  // Reset response timeout while bytes are actively arriving so a fragmented
+  // K-Line response is never cut off mid-frame and collided with a duplicate
+  // request on the half-duplex bus.
+  if (!data.isEmpty()) {
+    responseTimer.start();
+  }
+
   while (const auto message = parser.parse(buffer)) {
     if (isExpectedResponse(requesters.at(index).get_message(),
                            message.value())) {

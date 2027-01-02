@@ -289,7 +289,7 @@ Page {
                         wrapMode: Text.Wrap
                         opacity: 0.7
                         font.pointSize: 9
-                        text: qsTr("Retry wait if an ECU frame is dropped. Default: 500 ms.")
+                        text: qsTr("Retry wait if an ECU frame is dropped. Default: 2000 ms.")
                     }
                 }
 

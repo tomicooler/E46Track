@@ -156,6 +156,20 @@ private slots:
     QVERIFY(buf.isEmpty());
   }
 
+  void resyncsAfterStrayDmeAddressByteBeforeDscResponse() {
+    DS2Parser parser;
+    // A stray 0x12 immediately before 0xB8 (184) must not stall waiting for
+    // a 184-byte DME frame.
+    const QByteArray dscResp =
+        QByteArray::fromHex("b8f1290c6201f5010110dd8180810000b7");
+    QByteArray buf = QByteArray::fromHex("12") + dscResp;
+    const auto msg = parser.parse(buf);
+    QVERIFY(msg.has_value());
+    QCOMPARE(msg->ecu, QByteArray::fromHex("b8f129"));
+    QCOMPARE(msg->data.size(), 12);
+    QVERIFY(buf.isEmpty());
+  }
+
   void longEcuLargeLengthDoesNotOverflowUint8() {
     DS2Parser parser;
     // 3-byte ECU + length 0xfc (252) -> packetSize 257 (must NOT wrap to 1)

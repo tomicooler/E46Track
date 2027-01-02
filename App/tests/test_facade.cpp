@@ -240,7 +240,7 @@ private slots:
 
   void responseTimeoutDefaultClampingAndAutoRetry() {
     Facade facade;
-    QCOMPARE(facade.responseTimeoutMs(), 500);
+    QCOMPARE(facade.responseTimeoutMs(), 2000);
 
     QSignalSpy timeoutPropSpy(&facade, &Facade::responseTimeoutMsChanged);
     facade.setResponseTimeoutMs(20);
@@ -256,6 +256,32 @@ private slots:
     // Without any response, the 100 ms timer retries automatically
     QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
     QCOMPARE(sendSpy.last().at(0).toByteArray(), firstReq);
+  }
+
+  void incomingPartialChunksResetResponseTimeout() {
+    Facade facade;
+    facade.setDelay(0);
+    facade.setResponseTimeoutMs(120);
+    QSignalSpy sendSpy(&facade, &Facade::sendData);
+
+    const QByteArray dmeResp = QByteArray::fromHex(
+        "1227a01fe7036606d1094d01e940848c5f2e3c888181a1087100043b043300d000c100"
+        "d3505be7");
+
+    facade.connected();
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 1, 500);
+
+    // Feed 3 chunks spaced 70 ms apart (total 140 ms > 120 ms timeout):
+    // resetting responseTimer on each chunk must prevent premature retry.
+    QTest::qWait(70);
+    facade.dataReceived(dmeResp.left(12));
+    QTest::qWait(70);
+    facade.dataReceived(dmeResp.mid(12, 12));
+    QCOMPARE(sendSpy.count(), 1);
+
+    facade.dataReceived(dmeResp.mid(24));
+    QCOMPARE(facade.model()->rpm(), 8167.0);
+    QTRY_COMPARE_WITH_TIMEOUT(sendSpy.count(), 2, 500);
   }
 
   void disconnectedStopsTimerAndPolling() {

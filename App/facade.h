@@ -167,7 +167,7 @@ private:
   DataLogger m_logger;
   TelemetryHistory m_history;
   int m_delay{};
-  int m_responseTimeoutMs{500};
+  int m_responseTimeoutMs{2000};
   int m_latency{};
   qint64 last_response{};
 
