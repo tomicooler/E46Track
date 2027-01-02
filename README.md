@@ -52,26 +52,25 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
 
 **Android App**
 
-![Main dashboard without chart](doc/v2x/main-screen-chart-off.png)
-![Main dashboard with telemetry chart](doc/v2x/main-screen-chart-on.png)
-![Configuration presets, ECU polling schedule, and timing](doc/v2x/config-1.png)
-![Configuration steering ratio and PT-CAN yaw/lateral G source](doc/v2x/config-2.png)
-![WiFi connection settings](doc/v2x/wifi.png)
-![Bluetooth connection settings](doc/v2x/bluetooth.png)
-![Replay and export without chart](doc/v2x/export-chart-off.png)
-![Replay and export with telemetry chart](doc/v2x/export-chart-on.png)
+<img src="doc/v2x/main-screen-chart-off.png" alt="Main dashboard without chart" width="300"/> <img src="doc/v2x/main-screen-chart-on.png" alt="Main dashboard with telemetry chart" width="300"/>
+
+<img src="doc/v2x/config-1.png" alt="Configuration presets, ECU polling schedule, and timing" width="300"/> <img src="doc/v2x/config-2.png" alt="Configuration steering ratio and PT-CAN yaw/lateral G source" width="300"/>
+
+<img src="doc/v2x/wifi.png" alt="WiFi connection settings" width="300"/> <img src="doc/v2x/bluetooth.png" alt="Bluetooth connection settings" width="300"/>
+
+<img src="doc/v2x/export-chart-off.png" alt="Replay and export without chart" width="300"/> <img src="doc/v2x/export-chart-on.png" alt="Replay and export with telemetry chart" width="300"/>
 
 **Raspberry App**
 
-![Add E46Launcher to home screen in Chrome](doc/v1x/Screenshot_20200404-174906.png)
-![E46Launcher splash screen](doc/v1x/Screenshot_20200404-174935.png)
-![E46Launcher main menu](doc/v1x/Screenshot_20200404-175007.png)
-![Raspberry Pi E46Track dashboard](doc/v1x/Screenshot_20200404-175018.png)
-![Raspberry Pi E46Track configuration](doc/v1x/Screenshot_20200406-195815.png)
-![Raspberry Pi E46Track navigation drawer](doc/v1x/Screenshot_20200406-195823.png)
-![Raspberry Pi E46Track SerialPort settings](doc/v1x/Screenshot_20200404-175038.png)
-![Raspberry Pi E46Track WiFi settings](doc/v1x/Screenshot_20200404-175044.png)
-![Raspberry Pi E46Track Replay view](doc/v1x/Screenshot_20200404-175058.png)
+<img src="doc/v1x/Screenshot_20200404-174906.png" alt="Add E46Launcher to home screen in Chrome" width="300"/> <img src="doc/v1x/Screenshot_20200404-174935.png" alt="E46Launcher splash screen" width="300"/>
+
+<img src="doc/v1x/Screenshot_20200404-175007.png" alt="E46Launcher main menu" width="300"/> <img src="doc/v1x/Screenshot_20200404-175018.png" alt="Raspberry Pi E46Track dashboard" width="300"/>
+
+<img src="doc/v1x/Screenshot_20200406-195815.png" alt="Raspberry Pi E46Track configuration" width="300"/> <img src="doc/v1x/Screenshot_20200406-195823.png" alt="Raspberry Pi E46Track navigation drawer" width="300"/>
+
+<img src="doc/v1x/Screenshot_20200404-175038.png" alt="Raspberry Pi E46Track SerialPort settings" width="300"/> <img src="doc/v1x/Screenshot_20200404-175044.png" alt="Raspberry Pi E46Track WiFi settings" width="300"/>
+
+<img src="doc/v1x/Screenshot_20200404-175058.png" alt="Raspberry Pi E46Track Replay view" width="300"/>
 
 **Sample Telemetry CSV**
 
