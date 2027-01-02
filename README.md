@@ -31,9 +31,6 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
   - The goal of this project was to get familiar with my car and improve myself and share the knowledge with everyone interested.
   - Update: E46Track now **does** offer a **PT-CAN** option (using an OBDLink LX / STN11xx adapter) combined with the **phone's built-in gyroscope & accelerometer** for 50 Hz yaw rate, lateral G, and slip angle (see [doc/pt-can.md](doc/pt-can.md)).
 
-
-<a href="https://www.youtube.com/watch?v=AsgBUrbKjHc">Demo Video</a>
-
 ## Documentation
 
 - [K-Line Implementation (DS2 / KWP-over-DS2)](doc/k-line.md) — 9600-baud wire-time breakdown, DME/DSC queries, extractors, and latency tuning.
