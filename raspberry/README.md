@@ -18,7 +18,7 @@ Most importantly, if you can't find a WiFi OBD K+DCAN adapter, then you can use 
 5. Start the E46Track App from the launcher.
 6. Connect to WiFi OBD or Cable. NOTE: before connecting to the OBD interface (WiFi or Cable) turn the key to ignition, or start your engine.
 
-![alt text](../doc/raspberry_arch.png?raw=true "Raspberry Architecture")
+![Raspberry Architecture](../doc/v1x/raspberry_arch.png "Raspberry Architecture")
 
 ## Known issues
 

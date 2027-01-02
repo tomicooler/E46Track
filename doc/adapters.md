@@ -20,6 +20,8 @@ This document covers supported adapters, app settings, and OBD2 pinout details.
 | **Transparent BT/WiFi-to-UART K-Line Bridge** *(HC-05/ESP32 + L9637D, `ser2net`/`socat`)* | Bluetooth or WiFi | `Raw K-Line` | Depends on wiring | Android, Linux | Pass-through raw DS2 bytes (see [doc/raw-kline-bridge.md](raw-kline-bridge.md)) |
 | **Generic Stock ELM327 Clones** | — | **Not supported** | — | — | Lack raw BMW DS2 (`9600 8E1`) and lack STN `STFAP` hardware CAN filters (overflow on 500 kbps PT-CAN) |
 
+![Supported E46Track OBD adapters: OBDLink LX, WiFi K+DCAN Wireless Interface, and Deep OBD Bluetooth](v2x/adapters.jpg)
+
 ---
 
 ## 2. How Deep OBD & WiFi K+DCAN Framing Works
@@ -61,6 +63,10 @@ The adapter handles K-Line UART framing (`9600 8E1`), strips the half-duplex TX 
    - Tap **Scan**, select your adapter (this fills and saves its MAC address), and tap **Connect**.
    - On subsequent drives, the MAC address is remembered — just tap **Connect** directly.
 4. Recommended delay in **Configuration**: `0 ms` (the adapter MCU handles K-Line framing).
+
+![OBD2 connector with Pins 7 and 8 marked for bridging](v2x/pin7-8jumper.jpg)
+
+![Deep OBD Bluetooth adapter with opened OBD2 Pin 7+8 bridge adapter](v2x/pin7-8.jpg)
 
 ### 3.2 WiFi K+DCAN Adapter (`catastefy` / `WiFi_OBDII`)
 1. On Android, **disable mobile data** and connect to the adapter's WiFi hotspot (`WiFi_OBDII`).
