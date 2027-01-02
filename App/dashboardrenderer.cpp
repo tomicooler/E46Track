@@ -461,7 +461,7 @@ void DashboardRenderer::paint(QPainter *painter, const Config &config,
 
   // Brake arc (left) & Throttle arc (right)
   if (config.hasBrake) {
-    const double brakePos = mapLinear(data.brake, -0.07, 105.0, 0.0, 1.0);
+    const double brakePos = mapLinear(data.brake, 0.0, 100.0, 0.0, 1.0);
     ArcPedalItem::paintArc(painter, arcRect, brakePos, 225.0, -90.0, 0.0,
                            kDarkGray, kBrakeRed);
   }
