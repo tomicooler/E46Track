@@ -1,6 +1,6 @@
-import QtQuick 2.10
-import QtQuick.Controls 2.3
-import QtQuick.Layouts 1.3
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 
 Page {
     width: 600
@@ -29,8 +29,8 @@ Page {
             id: bauds
         }
         Rectangle {
-            width: 3
-            height: 3
+            Layout.preferredWidth: 3
+            Layout.preferredHeight: 3
             color: "transparent"
         }
         Button {

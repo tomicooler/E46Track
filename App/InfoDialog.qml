@@ -1,5 +1,5 @@
-import QtQuick 2.12
-import QtQuick.Controls 2.12
+import QtQuick
+import QtQuick.Controls
 
 Item {
 
@@ -27,7 +27,7 @@ Item {
             verticalAlignment: Label.AlignVCenter
             wrapMode: Label.Wrap
 
-            onLinkActivated: {
+            onLinkActivated: function(link) {
                 Qt.openUrlExternally(link);
             }
         }

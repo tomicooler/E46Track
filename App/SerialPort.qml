@@ -1,4 +1,4 @@
-import QtQuick 2.14
+import QtQuick
 import com.tomicooler.e46track 1.0
 
 SerialPortForm {
@@ -7,10 +7,15 @@ SerialPortForm {
     ports.model: serial.portNames()
     bauds.model: serial.standardBaudRates()
 
+    open.text: serial && serial.isConnected ? qsTr("Close") : qsTr("Open")
     open.onClicked: {
-        serial.setBaud(Number(bauds.currentText));
-        serial.setPort(ports.currentText);
-        serial.open();
+        if (serial.isConnected) {
+            serial.close();
+        } else {
+            serial.setBaud(Number(bauds.currentText));
+            serial.setPort(ports.currentText);
+            serial.open();
+        }
     }
 
     Component.onCompleted: {

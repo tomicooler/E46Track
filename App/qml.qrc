@@ -2,21 +2,11 @@
     <qresource prefix="/">
         <file>main.qml</file>
         <file>qtquickcontrols2.conf</file>
-        <file>Dashboard.qml</file>
-        <file>DashboardForm.ui.qml</file>
-        <file>LateralGForm.ui.qml</file>
-        <file>LateralG.qml</file>
-        <file>Pedal.qml</file>
-        <file>PedalForm.ui.qml</file>
-        <file>Rpm.qml</file>
-        <file>RpmForm.ui.qml</file>
-        <file>SteeringWheel.qml</file>
-        <file>SteeringWheelForm.ui.qml</file>
-        <file>Yaw.qml</file>
-        <file>YawForm.ui.qml</file>
         <file>icons/arrow-left.svg</file>
         <file>icons/bars.svg</file>
         <file>+android/SerialPort.qml</file>
+        <file>BluetoothPage.qml</file>
+        <file>BluetoothPageForm.ui.qml</file>
         <file>WiFiInterface.qml</file>
         <file>WiFiInterfaceForm.ui.qml</file>
         <file>SerialPortForm.ui.qml</file>
@@ -35,6 +25,9 @@
         <file>icons/skip_next-black-48dp.svg</file>
         <file>icons/navigate_before-black-48dp.svg</file>
         <file>icons/get_app-black-48dp.svg</file>
+        <file>icons/folder_open-black-48dp.svg</file>
+        <file>icons/share-black-48dp.svg</file>
+        <file>icons/stop-black-48dp.svg</file>
         <file>icons/appicon.png</file>
         <file>Configuration.qml</file>
         <file>ConfigurationForm.ui.qml</file>

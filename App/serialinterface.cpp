@@ -21,7 +21,7 @@ SerialInterface::SerialInterface(QObject *parent) : QObject(parent) {
 
 QStringList SerialInterface::portNames() {
   QStringList names;
-  foreach (const QSerialPortInfo &port, QSerialPortInfo::availablePorts()) {
+  for (const QSerialPortInfo &port : QSerialPortInfo::availablePorts()) {
     names << port.portName();
   }
   return names;
@@ -29,26 +29,42 @@ QStringList SerialInterface::portNames() {
 
 QStringList SerialInterface::standardBaudRates() {
   QStringList bauds;
-  foreach (qint32 baud, QSerialPortInfo::standardBaudRates()) {
+  for (qint32 baud : QSerialPortInfo::standardBaudRates()) {
     bauds << QString::number(baud);
   }
   return bauds;
 }
 
 void SerialInterface::open() {
+  if (m_serial.isOpen()) {
+    close();
+  }
+
   if (!m_serial.open(QSerialPort::ReadWrite)) {
     emit displayDialog(tr("SerialInterface"),
                        tr("Error: %1").arg(m_serial.errorString()));
     return;
   }
 
+  emit isConnectedChanged(true);
   emit connected();
   emit displayDialog(tr("SerialInterface"), tr("Connected!"));
+}
+
+void SerialInterface::close() {
+  if (!m_serial.isOpen())
+    return;
+
+  m_serial.close();
+  emit isConnectedChanged(false);
+  emit disconnected();
 }
 
 QString SerialInterface::port() const { return m_port; }
 
 int SerialInterface::baud() const { return m_serial.baudRate(); }
+
+bool SerialInterface::isConnected() const { return m_serial.isOpen(); }
 
 void SerialInterface::sendData(const QByteArray &data) {
   if (m_serial.isOpen()) {
@@ -79,6 +95,8 @@ void SerialInterface::handleReadyRead() {
 }
 
 void SerialInterface::handleError(QSerialPort::SerialPortError error) {
+  if (error == QSerialPort::NoError)
+    return;
   qDebug() << error;
   emit displayDialog(tr("SerialInterface"),
                      tr("Error: %1").arg(m_serial.errorString()));

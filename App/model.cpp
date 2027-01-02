@@ -1,5 +1,7 @@
 #include "model.h"
 
+#include <algorithm>
+
 Model::Model(QObject *parent) : QObject(parent) {}
 
 qint64 Model::timestamp() const { return m_data.timestamp; }
@@ -25,6 +27,10 @@ double Model::rpm() const { return m_data.rpm; }
 double Model::yaw() const { return m_data.yaw; }
 
 double Model::latg() const { return m_data.latg; }
+
+double Model::steeringRatio() const { return m_steeringRatio; }
+
+double Model::slipAngle() const { return m_slipAngle; }
 
 Model::Data Model::data() const { return m_data; }
 
@@ -74,6 +80,7 @@ void Model::setSpeed(double speed) {
 
   m_data.speed = speed;
   emit speedChanged(m_data.speed);
+  updateSlipAngle();
 }
 
 void Model::setBrake(double brake) {
@@ -90,6 +97,7 @@ void Model::setSteeringAngle(double steeringAngle) {
 
   m_data.steeringAngle = steeringAngle;
   emit steeringAngleChanged(m_data.steeringAngle);
+  updateSlipAngle();
 }
 
 void Model::setThrottle(double throttle) {
@@ -114,6 +122,7 @@ void Model::setYaw(double yaw) {
 
   m_data.yaw = yaw;
   emit yawChanged(m_data.yaw);
+  updateSlipAngle();
 }
 
 void Model::setLatg(double latg) {
@@ -124,8 +133,33 @@ void Model::setLatg(double latg) {
   emit latgChanged(m_data.latg);
 }
 
+void Model::setSteeringRatio(double steeringRatio) {
+  steeringRatio = std::clamp(steeringRatio, SlipAngle::kMinSteeringRatio,
+                             SlipAngle::kMaxSteeringRatio);
+  if (qFuzzyCompare(m_steeringRatio, steeringRatio))
+    return;
+
+  m_steeringRatio = steeringRatio;
+  emit steeringRatioChanged(m_steeringRatio);
+  updateSlipAngle();
+}
+
+void Model::updateSlipAngle() {
+  const double next = SlipAngle::calculate(
+      m_data.steeringAngle, m_data.yaw, m_data.speed, m_steeringRatio);
+  if (qFuzzyCompare(1.0 + m_slipAngle, 1.0 + next))
+    return;
+
+  m_slipAngle = next;
+  emit slipAngleChanged(m_slipAngle);
+}
+
 void Model::setData(const Model::Data &data) {
   setTimestamp(data.timestamp);
+  setLatitude(data.latitude);
+  setLongitude(data.longitude);
+  setAltitude(data.altitude);
+  setBearing(data.bearing);
   setSpeed(data.speed);
   setBrake(data.brake);
   setSteeringAngle(data.steeringAngle);

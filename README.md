@@ -1,6 +1,6 @@
 # E46Track
 
-E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 owners. It is more like a toy due to latency problems.
+E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 owners.
 
 **What data is collected?**
  - speed (km/h)
@@ -18,40 +18,63 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
  - whatever you like, it's a simple CSV
 
 **Do I need to modify my car in any way?**
- - No, not for this app.
+ - **No** for K-Line mode — it works directly through the factory OBD2 port.
+ - **Yes** if you want to use **PT-CAN** mode — the E46 M3 does not wire PT-CAN to the OBD2 port from the factory, so PT-CAN High/Low must be routed to OBD2 Pins 6 & 14 (see [doc/pt-can.md](doc/pt-can.md)).
 
 **Why it is a "not so serious" application?**
- - The data is queried from the car (the same way as you go live diagnostic mode with INPA software).
- - Need to make 5 separate queries each takes up 150ms (one is 250ms). The queries are configurable, e.g: speed is disabled by default.
- - Anyway the replaying tool interpolates the data series, it is enhanced a bit.
+ - It started as a hobby project, and in **K-Line** mode data is queried from the car like INPA over the fixed 9600-baud bus (~160–200 ms per full cycle / ~5–6 Hz with interleaved DME/DSC polling; queries are configurable and speed is disabled by default in favor of GPS).
+ - In **PT-CAN** mode (500 kbps), latency drops to **~10–20 ms** (50–100 Hz live, 50 Hz CSV), though hydraulic brake pressure is not broadcast on street MK60 units.
+ - In both modes, the replay tool linearly resamples the CSV to **30 fps** for smooth video overlays.
 
  **Why don't I use CAN?**
   - There are already cool options out there. [RaceCapture](https://wiki.autosportlabs.com/BMW_E46_CAN)
   - The goal of this project was to get familiar with my car and improve myself and share the knowledge with everyone interested.
+  - Update: E46Track now **does** offer a **PT-CAN** option (using an OBDLink LX / STN11xx adapter) combined with the **phone's built-in gyroscope & accelerometer** for 50 Hz yaw rate, lateral G, and slip angle (see [doc/pt-can.md](doc/pt-can.md)).
 
 
 <a href="https://www.youtube.com/watch?v=AsgBUrbKjHc">Demo Video</a>
 
+## Documentation
+
+- [K-Line Implementation (DS2 / KWP-over-DS2)](doc/k-line.md) — 9600-baud wire-time breakdown, DME/DSC queries, extractors, and latency tuning.
+- [PT-CAN Implementation (500 kbps / OBDLink LX)](doc/pt-can.md) — OBD2 Pins 6 & 14 wiring, STN11xx hardware pass filters (`STFAP`/`STM`), E46 M3 CAN IDs, 50 Hz CSV pacing, and `TestServer --can`.
+- [Supported OBD Adapters & E46 Car Modifications](doc/adapters.md) — OBDLink LX, Deep OBD Bluetooth (`CanAdapterElm`), WiFi K+DCAN, USB K+DCAN, and Pin 7+8 switching.
+- [Raw K-Line Bridge How-To (`ser2net` / `socat`)](doc/raw-kline-bridge.md) — Sharing a USB K+DCAN cable over WiFi or building a transparent BT/WiFi-to-UART K-Line bridge.
+- [Development Environment & Google Play Release Guide](doc/setup-dev-env.md) — Setting up Qt 6 / Android from scratch, Docker Android builds, and building signed `.aab` bundles.
+- [Raspberry Pi Deployment](raspberry/README.md) — Running E46Track on a Raspberry Pi with a USB K+DCAN cable.
+
 
 ## Screenshots
 
-**Video frame**
+**Video**
 
-<img src="doc/video_frame.jpg" width="300"/>
+[![Watch the E46Track demo video on YouTube](doc/v2x/adapters.jpg)](https://youtu.be/lEv47FpWFC0)
 
 **Android App**
 
-<img src="doc/android-welcome.png" width="300"/><img src="doc/android-dashboard.png" width="300"/>
-<img src="doc/android-menu.png" width="300"/><img src="doc/android-config.png" width="300"/>
-<img src="doc/android-wifi.png" width="300"/><img src="doc/android-replay.png" width="300"/>
+<img src="doc/v2x/main-screen-chart-off.png" alt="Main dashboard without chart" width="300"/> <img src="doc/v2x/main-screen-chart-on.png" alt="Main dashboard with telemetry chart" width="300"/>
+
+<img src="doc/v2x/config-1.png" alt="Configuration presets, ECU polling schedule, and timing" width="300"/> <img src="doc/v2x/config-2.png" alt="Configuration steering ratio and PT-CAN yaw/lateral G source" width="300"/>
+
+<img src="doc/v2x/wifi.png" alt="WiFi connection settings" width="300"/> <img src="doc/v2x/bluetooth.png" alt="Bluetooth connection settings" width="300"/>
+
+<img src="doc/v2x/export-chart-off.png" alt="Replay and export without chart" width="300"/> <img src="doc/v2x/export-chart-on.png" alt="Replay and export with telemetry chart" width="300"/>
 
 **Raspberry App**
 
-<img src="doc/Screenshot_20200404-174906.png" width="300"/><img src="doc/Screenshot_20200404-174935.png" width="300"/>
-<img src="doc/Screenshot_20200404-175007.png" width="300"/><img src="doc/Screenshot_20200404-175018.png" width="300"/>
-<img src="doc/Screenshot_20200406-195815.png" width="300"/><img src="doc/Screenshot_20200406-195823.png" width="300"/>
-<img src="doc/Screenshot_20200404-175038.png" width="300"/><img src="doc/Screenshot_20200404-175044.png" width="300"/>
-<img src="doc/Screenshot_20200404-175058.png" width="300"/>
+<img src="doc/v1x/Screenshot_20200404-174906.png" alt="Add E46Launcher to home screen in Chrome" width="300"/> <img src="doc/v1x/Screenshot_20200404-174935.png" alt="E46Launcher splash screen" width="300"/>
+
+<img src="doc/v1x/Screenshot_20200404-175007.png" alt="E46Launcher main menu" width="300"/> <img src="doc/v1x/Screenshot_20200404-175018.png" alt="Raspberry Pi E46Track dashboard" width="300"/>
+
+<img src="doc/v1x/Screenshot_20200406-195815.png" alt="Raspberry Pi E46Track configuration" width="300"/> <img src="doc/v1x/Screenshot_20200406-195823.png" alt="Raspberry Pi E46Track navigation drawer" width="300"/>
+
+<img src="doc/v1x/Screenshot_20200404-175038.png" alt="Raspberry Pi E46Track SerialPort settings" width="300"/> <img src="doc/v1x/Screenshot_20200404-175044.png" alt="Raspberry Pi E46Track WiFi settings" width="300"/>
+
+<img src="doc/v1x/Screenshot_20200404-175058.png" alt="Raspberry Pi E46Track Replay view" width="300"/>
+
+**Sample Telemetry CSV**
+
+Try the Replay and video export view without connecting to a car using [doc/e46track_understeer_oversteer_demo.csv](doc/e46track_understeer_oversteer_demo.csv) — a 14-second sample demonstrating both understeer and oversteer (68–75 km/h, 7050–7950 RPM).
 
 ## Requirements
 
@@ -61,13 +84,14 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
 
    - If you have INPA, make sure these options work for you:
 
-![alt text](doc/requirements_inpa_engine.png?raw=true "MS S54 for S54 M3")
+![INPA MS S54 engine option](doc/v1x/requirements_inpa_engine.png "MS S54 for S54 M3")
 
-![alt text](doc/requirements_inpa_dsc.png?raw=true "DSC MK60")
+![INPA DSC MK60 option](doc/v1x/requirements_inpa_dsc.png "DSC MK60")
 
- - WiFi K+DCAN interface or K+DCAN cable and a Raspberry Pi / Laptop
+ - Deep OBD Bluetooth K+DCAN adapter (Ulrich Holeschak firmware), WiFi K+DCAN interface, or USB K+DCAN cable (see [doc/adapters.md](doc/adapters.md))
 
-![alt text](doc/requirements_tools.jpg?raw=true "Tools")
+![v1.x OBD adapters and tools](doc/v1x/requirements_tools.jpg "Tools")
+![v2.x OBD adapters (OBDLink LX, WiFi K+DCAN, Deep OBD Bluetooth)](doc/v2x/adapters.jpg "Adapters")
 
  ## Android App
   - **Mobile data must be disabled!**
@@ -137,7 +161,7 @@ The CHECKSUM is just an addition of the bytes[0]..[size-1] on a 8-bit signed two
 
 **Throttle pedal position (V) [0-5, mine goes from 0.75-3.96]**
 
-![alt text](doc/inpa_throttle.png?raw=true "Throttle INPA")
+![Throttle INPA](doc/v1x/inpa_throttle.png "Throttle INPA")
 
 ```
 DS2 request: 12050b031f
@@ -163,11 +187,11 @@ multiplier ~= 0.295
 offset ~= 0.75
 ```
 
-![alt text](doc/calculations_throttle.png?raw=true "Throttle: INPA vs E46Track")
+![Throttle: INPA vs E46Track](doc/v1x/calculations_throttle.png "Throttle: INPA vs E46Track")
 
 **RPM (revolutions per minute)**
 
-![alt text](doc/inpa_rpm.png?raw=true "RPM INPA")
+![RPM INPA](doc/v1x/inpa_rpm.png "RPM INPA")
 
 ```
 DS2 request: 12050b031f
@@ -182,7 +206,7 @@ small_step = byte 2
 additional multiplier = 100
 ```
 
-![alt text](doc/calculations_rpm.png?raw=true "RPM: INPA vs E46Track")
+![RPM: INPA vs E46Track](doc/v1x/calculations_rpm.png "RPM: INPA vs E46Track")
 
 The resolution of the data was just 1 seconds~ that's the only problem with the chart.
 
@@ -196,12 +220,12 @@ DS2 response: 125ea00037037000000f730f560f740f7f0f500f9e0f7a0f7a012a012a012a012a
 
 Byte position 2 as unsigned integer. TODO: what happens over 255 km/h? Maybe + unsigned bytepos 1?
 
-![alt text](doc/calculations_speed.png?raw=true "RPM: INPA vs E46Track")
+![Speed: INPA vs E46Track](doc/v1x/calculations_speed.png "Speed: INPA vs E46Track")
 
 
 **Brake pressure (bar) [-10:200, mine goes from -0.7-100]**
 
-![alt text](doc/inpa_brake_pressure.png?raw=true "Brake INPA")
+![Brake INPA](doc/v1x/inpa_brake_pressure.png "Brake INPA")
 
 Brake pressure, Steering angle, Lateral G and Yaw Rate comes in one screen in INPA.
 Three different requests is used, one goes for the offsets. I don't use the offsets, but the request
@@ -225,7 +249,7 @@ big_step = byte 6
 small_step = byte 7
 ```
 
-![alt text](doc/calculations_brake.png?raw=true "Yaw Rate: INPA vs E46Track")
+![Brake pressure: INPA vs E46Track](doc/v1x/calculations_brake.png "Brake pressure: INPA vs E46Track")
 
 Yaw Rate (degree/sec) [-60,60]:
 ```
@@ -235,7 +259,7 @@ additional multiplier = 0.1
 additional offset = 2.85
 ```
 
-![alt text](doc/calculations_yaw_rate.png?raw=true "Yaw Rate: INPA vs E46Track")
+![Yaw Rate: INPA vs E46Track](doc/v1x/calculations_yaw_rate.png "Yaw Rate: INPA vs E46Track")
 
 Lat G (g) [-1,1]:
 ```
@@ -244,7 +268,7 @@ small_step = byte 13
 additional multiplier = 0.1
 ```
 
-![alt text](doc/calculations_lat_g.png?raw=true "Lat G: INPA vs E46Track")
+![Lat G: INPA vs E46Track](doc/v1x/calculations_lat_g.png "Lat G: INPA vs E46Track")
 
 Steering angle (degree) [-600,600]:
 ```
@@ -260,4 +284,4 @@ Encoding: two byte LSB. The first bit is the negative bit. It is not a 16-bit si
 multiplier = 0.045
 ```
 
-![alt text](doc/calculations_steering_angle.png?raw=true "Steering angle: INPA vs E46Track")
+![Steering angle: INPA vs E46Track](doc/v1x/calculations_steering_angle.png "Steering angle: INPA vs E46Track")

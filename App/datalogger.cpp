@@ -1,21 +1,66 @@
 #include "datalogger.h"
 
+#include "androidstorage.h"
+
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QStandardPaths>
+#include <QStringConverter>
 #include <QTextStream>
 
 class FileLogger {
 public:
-  explicit FileLogger(const QString &path, bool hasLocation)
-      : file(path), stream(&file) {
-    if (!file.open(QFile::WriteOnly)) {
-      qDebug() << path << file.errorString();
+  FileLogger(const QString &fileName, bool hasLocation) {
+#ifdef Q_OS_ANDROID
+    const AndroidStorage::OpenDownloadResult created =
+        AndroidStorage::createDownloadFile(fileName, QStringLiteral("text/csv"),
+                                           /*pending=*/false);
+    if (created.fd >= 0) {
+      m_opened = file.open(created.fd, QFile::WriteOnly,
+                           QFileDevice::AutoCloseHandle);
+      m_displayPath = created.displayName;
+      if (!m_opened) {
+        m_error = file.errorString();
+        AndroidStorage::deleteDownload(created.uri);
+      }
+    } else if (!created.fallbackPath.isEmpty()) {
+      file.setFileName(created.fallbackPath);
+      m_opened = file.open(QFile::WriteOnly);
+      m_displayPath = created.displayName;
+      if (!m_opened) {
+        m_error = file.errorString();
+      }
+    } else {
+      m_error = created.error.isEmpty()
+                    ? QStringLiteral("Could not create CSV in Downloads")
+                    : created.error;
     }
-    qDebug() << "path" << path << "haslocation" << hasLocation;
-    stream.setCodec("utf-8");
+#else
+    const QStringList locations =
+        QStandardPaths::standardLocations(QStandardPaths::DownloadLocation);
+    const QString location =
+        locations.isEmpty() ? QStringLiteral("/tmp") : locations.first();
+    QDir dir;
+    dir.mkpath(location);
+    const QString path = location + QLatin1Char('/') + fileName;
+    file.setFileName(path);
+    m_opened = file.open(QFile::WriteOnly);
+    m_displayPath = path;
+    if (!m_opened) {
+      m_error = file.errorString();
+    }
+#endif
+
+    if (!m_opened) {
+      qDebug() << "Failed to open log file" << m_displayPath << m_error;
+      return;
+    }
+
+    qDebug() << "path" << m_displayPath << "haslocation" << hasLocation;
+    stream.setDevice(&file);
+    stream.setEncoding(QStringConverter::Utf8);
     stream << "timestamp (milliseconds since epoch)";
     if (hasLocation) {
       stream << ",latitude,longitude,altitude,bearing";
@@ -23,10 +68,20 @@ public:
     stream << ",speed (kmph),brake "
               "(bar),steeringAngle (degree),throttle (V),rpm,yaw "
               "(degree/sec),latg (g)\n";
+    stream.flush();
   }
+
+  bool isOpen() const { return m_opened; }
+  QString displayPath() const { return m_displayPath; }
+  QString errorString() const { return m_error; }
 
   QFile file;
   QTextStream stream;
+
+private:
+  bool m_opened{false};
+  QString m_displayPath;
+  QString m_error;
 };
 
 DataLogger::DataLogger(QObject *parent) : QObject(parent) {
@@ -41,6 +96,8 @@ qint64 DataLogger::startTime() const { return m_startTime; }
 
 qint64 DataLogger::elapsedTime() const { return m_elapsedTime; }
 
+QString DataLogger::currentFilePath() const { return m_currentFilePath; }
+
 void DataLogger::setModel(const std::shared_ptr<Model> &model) {
   this->model = model;
 }
@@ -54,19 +111,28 @@ void DataLogger::setLogging(bool logging) {
     return;
 
   if (logging) {
+    if (!model) {
+      emit loggingChanged(m_logging);
+      return;
+    }
     setStartTime(QDateTime::currentMSecsSinceEpoch());
     setElapsedTime(0);
-    QStringList locations =
-        QStandardPaths::standardLocations(QStandardPaths::DownloadLocation);
-    QString location = locations.isEmpty() ? "/tmp" : locations.first();
-    QDir dir;
-    dir.mkpath(location);
-    logger = std::make_unique<FileLogger>(
-        QString("%1/e46track_%2.csv")
-            .arg(location)
+    const QString fileName =
+        QStringLiteral("e46track_%1.csv")
             .arg(QDateTime::fromMSecsSinceEpoch(m_startTime)
-                     .toString("yyyy-MM-dd_hh:mm:ss")),
-        m_hasLocation);
+                     .toString(QStringLiteral("yyyy-MM-dd_hh-mm-ss")));
+    auto candidate = std::make_unique<FileLogger>(fileName, m_hasLocation);
+    if (!candidate->isOpen()) {
+      const QString err = candidate->errorString();
+      emit loggingChanged(m_logging);
+      emit error(tr("Could not start recording: %1").arg(err));
+      return;
+    }
+    logger = std::move(candidate);
+    if (m_currentFilePath != logger->displayPath()) {
+      m_currentFilePath = logger->displayPath();
+      emit currentFilePathChanged(m_currentFilePath);
+    }
     connect(model.get(), &Model::updated, this, &DataLogger::log);
     elapsed.start();
   } else {
@@ -95,6 +161,9 @@ void DataLogger::setElapsedTime(qint64 elapsedTime) {
 }
 
 void DataLogger::log() {
+  if (!logger || !logger->isOpen()) {
+    return;
+  }
   qint64 timestamp = m_startTime + elapsed.elapsed();
   logger->stream << QString("%1,%2%3,%4,%5,%6,%7,%8,%9\n")
                         .arg(timestamp)

@@ -32,52 +32,67 @@ class DS2Parser {
 public:
   std::optional<DS2Message> parse(QByteArray &data) {
     // [ECU ADDRESS] [LENGTH] [DATA1] [DATAN] [CHECKSUM]
-    if (data.size() < 3)
-      return std::nullopt;
-
-    quint8 ecuSize = [&]() -> quint8 {
+    while (data.size() >= 3) {
+      int ecuSize = 0;
       for (const auto &ecu : knownLongEcus) {
-        if (data.startsWith(ecu))
-          return ecu.size();
+        if (data.startsWith(ecu)) {
+          ecuSize = ecu.size();
+          break;
+        }
       }
-      return 1;
-    }();
+      if (ecuSize == 0) {
+        if (knownShortEcus.contains(data.at(0))) {
+          ecuSize = 1;
+        } else {
+          // Discard unrecognized leading noise bytes immediately instead of
+          // misinterpreting the following byte (e.g. 0xB8 = 184 of a DSC
+          // frame) as a huge 1-byte ECU packet length and stalling until
+          // timeout.
+          data.remove(0, 1);
+          continue;
+        }
+      }
 
-    struct Length {
-      quint8 packetSize{};
-      quint8 dataSize{};
-    };
+      if (data.size() < ecuSize + 1)
+        return std::nullopt;
 
-    if (data.size() < (ecuSize + 1))
-      return std::nullopt;
+      const int atEcuSize = static_cast<quint8>(data.at(ecuSize));
 
-    const Length length = [&]() -> Length {
-      quint8 atEcuSize = data.at(ecuSize);
-      return ecuSize == quint8{1}
-                 ? Length{std::max(atEcuSize, static_cast<quint8>(3)),
-                          static_cast<quint8>(atEcuSize - ecuSize - 2)}
-                 : Length{static_cast<quint8>(ecuSize + atEcuSize + 2),
-                          atEcuSize};
-    }();
+      // Valid DME (0x12) DS2 frames are at most 94 bytes (0x0b13 speed reply);
+      // rejecting > 100 prevents a stray 0x12 before a 0xB8 DSC header from
+      // stalling the parser waiting for 184 bytes.
+      if (ecuSize == 1 && (atEcuSize < 3 || atEcuSize > 100)) {
+        data.remove(0, 1);
+        continue;
+      }
 
-    if (data.size() < length.packetSize)
-      return std::nullopt;
+      const int packetSize =
+          ecuSize == 1 ? atEcuSize : ecuSize + atEcuSize + 2;
+      const int dataSize = ecuSize == 1 ? atEcuSize - ecuSize - 2 : atEcuSize;
 
-    const QByteArray msg = data.left(length.packetSize);
-    data.remove(0, msg.size());
+      if (data.size() < packetSize)
+        return std::nullopt;
 
-    char checksum = 0;
-    for (int i = 0; i < msg.size() - 1; ++i)
-      checksum ^= msg.at(i);
+      char checksum = 0;
+      for (int i = 0; i < packetSize - 1; ++i)
+        checksum ^= data.at(i);
 
-    if (checksum != msg.at(msg.size() - 1))
-      return std::nullopt;
+      if (checksum != data.at(packetSize - 1)) {
+        data.remove(0, 1);
+        continue;
+      }
 
-    return DS2Message{msg.mid(0, ecuSize),
-                      msg.mid(ecuSize + 1, length.dataSize)};
+      const QByteArray msg = data.left(packetSize);
+      data.remove(0, packetSize);
+
+      return DS2Message{msg.mid(0, ecuSize), msg.mid(ecuSize + 1, dataSize)};
+    }
+
+    return std::nullopt;
   }
 
 private:
+  QList<char> knownShortEcus{static_cast<char>(0x12)};
   QList<QByteArray> knownLongEcus{QByteArray::fromHex("b829f1"),
                                   QByteArray::fromHex("b8f129")};
 };

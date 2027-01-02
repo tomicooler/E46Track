@@ -13,4 +13,6 @@
 .externalNativeBuild
 .cxx
 *.txt.user
-build-*
+build-*/
+*.jks
+*.keystore

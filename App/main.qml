@@ -1,7 +1,6 @@
-import QtQuick 2.14
-import QtQuick.Window 2.14
-import QtQuick.Controls 2.12
-import QtQuick.Layouts 1.12
+import QtQuick
+import QtQuick.Window
+import QtQuick.Controls
 import com.tomicooler.e46track 1.0
 
 ApplicationWindow {
@@ -66,6 +65,15 @@ ApplicationWindow {
             }
 
             ItemDelegate {
+                text: qsTr("Bluetooth")
+                width: parent.width
+                onClicked: {
+                    stackView.push(bluetoothpage)
+                    drawer.close()
+                }
+            }
+
+            ItemDelegate {
                 text: qsTr("WiFi")
                 width: parent.width
                 onClicked: {
@@ -100,9 +108,18 @@ ApplicationWindow {
             width: stackView.width
             height: stackView.height
             model: store.model
+            history: store.facade.history
             logger: store.logger
             latencyMs: store.latencyMs
-            kmphDisabled: store.facade.speedFrequency == 0 && !store.facade.hasLocation
+            kmphDisabled: !store.facade.canMode && store.facade.speedFrequency == 0 && !store.facade.hasLocation
+            hasBrake: store.facade.hasBrake
+            hasYaw: store.facade.hasYaw
+            hasLatg: store.facade.hasLatg
+            isAndroid: store.isAndroid
+            showTelemetryChart: store.showTelemetryChart
+            onShowTelemetryChartChanged: store.showTelemetryChart = showTelemetryChart
+            horizontalChartLayout: store.horizontalChartLayout
+            onHorizontalChartLayoutChanged: store.horizontalChartLayout = horizontalChartLayout
         }
     }
 
@@ -110,6 +127,15 @@ ApplicationWindow {
         id: serialport
         SerialPort {
             serial: store.serial
+            width: stackView.width
+            height: stackView.height
+        }
+    }
+
+    Component {
+        id: bluetoothpage
+        BluetoothPage {
+            bluetooth: store.bluetooth
             width: stackView.width
             height: stackView.height
         }
@@ -127,6 +153,12 @@ ApplicationWindow {
     Component {
         id: replaypage
         Replay {
+            steeringRatio: store.steeringRatio
+            isAndroid: store.isAndroid
+            showTelemetryChart: store.showTelemetryChart
+            horizontalChartLayout: store.horizontalChartLayout
+            onHorizontalChartLayoutChanged: store.horizontalChartLayout = horizontalChartLayout
+            chartWindowSeconds: store.facade.chartWindowSeconds
             width: stackView.width
             height: stackView.height
         }
@@ -142,8 +174,7 @@ ApplicationWindow {
         setX(Screen.width / 2 - width / 2);
         setY(Screen.height / 2 - height / 2);
         store.infoDialog.displayDialog(qsTr("Welcome to E46Track"),
-                                       qsTr("E46Track is a \"not so serious\" Real-Time Telemetry application for BMW E46 M3 owners. " +
-                                            "It is more like a toy due to latency problems.<br/><br/>" +
+                                       qsTr("E46Track is a \"not so serious\" Real-Time Telemetry application for BMW E46 M3 owners.<br/><br/>" +
                                             "<b>What data is collected?</b>" +
                                             "<ul>" +
                                             "<li>Engine RPM</li>" +

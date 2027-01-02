@@ -1,16 +1,45 @@
-import QtQuick 2.14
-import Qt.labs.settings 1.0
+import QtQuick
+import QtCore
 import com.tomicooler.e46track 1.0
 
 Item {
+    id: storeRoot
+
     property alias wifi: wifi
+    property alias bluetooth: bluetooth
     property alias infoDialog: infoDialog
-    property alias model: facade.model
+    property string activeTransport: "bluetooth"
+    property alias model: facadeObject.model
     property alias serial: serial
     property bool serialAvailable: false
-    property alias logger: facade.logger
-    property alias latencyMs: facade.latency
-    property alias facade: facade
+    property bool isAndroid: true
+    property alias logger: facadeObject.logger
+    property alias latencyMs: facadeObject.latency
+    property alias facade: facadeObject
+    property int wifiDelay: 0
+    property int bluetoothDelay: 20
+    property double steeringRatio: 15.4
+    property bool showTelemetryChart: true
+    property bool horizontalChartLayout: false
+
+    Component.onCompleted: {
+        facadeObject.setDelay(bluetoothDelay);
+        facadeObject.model.setSteeringRatio(steeringRatio);
+    }
+
+    Connections {
+        target: facadeObject.model
+        function onSteeringRatioChanged(ratio) {
+            storeRoot.steeringRatio = ratio;
+        }
+    }
+
+    Connections {
+        target: facadeObject.logger
+        function onError(message) {
+            infoDialog.displayDialog(qsTr("Recording"), message);
+        }
+    }
 
     InfoDialog {
         id: infoDialog
@@ -22,34 +51,96 @@ Item {
     }
 
     Facade {
-        id: facade
+        id: facadeObject
 
-        onSendData: {
-            wifi.sendData(data);
+        onSendData: function(data) {
+            if (activeTransport === "bluetooth") {
+                bluetooth.sendData(data);
+            } else {
+                wifi.sendData(data);
+            }
+        }
+
+        onDelayChanged: {
+            if (activeTransport === "bluetooth") {
+                storeRoot.bluetoothDelay = facadeObject.delay;
+            } else {
+                storeRoot.wifiDelay = facadeObject.delay;
+            }
+        }
+
+        onCanError: function(message) {
+            infoDialog.displayDialog(qsTr("PT-CAN interface"), message);
         }
     }
 
     Settings {
-        property alias throttleAndRPMFrequency: facade.throttleAndRPMFrequency
-        property alias speedFrequency: facade.speedFrequency
-        property alias dscOffsetsFrequency: facade.dscOffsetsFrequency
-        property alias dscSteeringAngleFrequency: facade.dscSteeringAngleFrequency
-        property alias dscBrakeYawLatgFrequency: facade.dscBrakeYawLatgFrequency
+        property alias throttleAndRPMFrequency: facadeObject.throttleAndRPMFrequency
+        property alias speedFrequency: facadeObject.speedFrequency
+        property alias dscOffsetsFrequency: facadeObject.dscOffsetsFrequency
+        property alias dscSteeringAngleFrequency: facadeObject.dscSteeringAngleFrequency
+        property alias dscBrakeYawLatgFrequency: facadeObject.dscBrakeYawLatgFrequency
+        property alias wifiDelay: storeRoot.wifiDelay
+        property alias bluetoothDelay: storeRoot.bluetoothDelay
+        property alias responseTimeoutMs: facadeObject.responseTimeoutMs
+        property alias steeringRatio: storeRoot.steeringRatio
+        property alias ptCanInertialSource: facadeObject.ptCanInertialSource
+        property alias imuMountOrientation: facadeObject.imuMountOrientation
+        property alias showTelemetryChart: storeRoot.showTelemetryChart
+        property alias horizontalChartLayout: storeRoot.horizontalChartLayout
+        property alias chartWindowSeconds: facadeObject.chartWindowSeconds
     }
 
     TCPInterface {
         id: wifi
 
         onConnected: {
-            facade.setDelay(0);
-            facade.connected();
+            activeTransport = "wifi";
+            facadeObject.setMode(wifi.protocol === 2 ? 1 : 0);
+            facadeObject.setDelay(storeRoot.wifiDelay);
+            facadeObject.connected();
         }
 
-        onDataReceived: {
-            facade.dataReceived(data);
+        onDisconnected: {
+            if (activeTransport === "wifi") {
+                facadeObject.disconnected();
+            }
         }
 
-        onDisplayDialog: {
+        onDataReceived: function(data) {
+            if (activeTransport === "wifi") {
+                facadeObject.dataReceived(data);
+            }
+        }
+
+        onDisplayDialog: function(title, details) {
+            infoDialog.displayDialog(title, details);
+        }
+    }
+
+    BluetoothInterface {
+        id: bluetooth
+
+        onConnected: {
+            activeTransport = "bluetooth";
+            facadeObject.setMode(bluetooth.protocol === 2 ? 1 : 0);
+            facadeObject.setDelay(storeRoot.bluetoothDelay);
+            facadeObject.connected();
+        }
+
+        onDisconnected: {
+            if (activeTransport === "bluetooth") {
+                facadeObject.disconnected();
+            }
+        }
+
+        onDataReceived: function(data) {
+            if (activeTransport === "bluetooth") {
+                facadeObject.dataReceived(data);
+            }
+        }
+
+        onDisplayDialog: function(title, details) {
             infoDialog.displayDialog(title, details);
         }
     }
