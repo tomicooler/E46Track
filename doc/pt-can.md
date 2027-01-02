@@ -11,8 +11,13 @@ The E46 M3 does **not** wire PT-CAN to the interior OBD2 port from the factory (
 - Tap the twisted PT-CAN pair (typically behind the instrument cluster, DSC, or DME harness) and route:
   - **PT-CAN High (`CAN_H`) → OBD2 Pin 6**
   - **PT-CAN Low (`CAN_L`) → OBD2 Pin 14**
-- Adding a quick-disconnect plug inline is recommended so the car can be returned to stock OBD2 wiring in seconds.
-- This modification does **not** interfere with K-Line DS2 (`Deep OBD` or USB K+DCAN on Pins 7 & 8).
+- Adding a quick-disconnect plug or toggle switch inline is **strongly recommended** so the PT-CAN tap can be disconnected in seconds.
+- This modification does **not** electrically interfere with K-Line DS2 on Pins 7 & 8 (`Deep OBD`, USB K+DCAN, INPA/ISTA).
+
+> **Warning — Compatibility with OBD-II apps (OBDLink app, Torque, emissions scanners):**
+> Leaving PT-CAN connected to OBD2 Pins 6 & 14 will **break automatic vehicle detection** in standard OBD-II apps such as the **OBDLink** Android/iOS app. Their auto-protocol scan (`ATSP0`) probes 500 kbps CAN first, sees active PT-CAN traffic on Pins 6 & 14, and queries standard OBD-II CAN (`0x7DF` → `0x7E8`), which the E46 MSS54 DME does **not** support (E46 OBD-II is K-Line only on Pin 7).
+> - **Best fix:** Unplug/switch off the inline PT-CAN disconnect when using OBDLink, generic OBD-II scanners, or emissions testing.
+> - **Workaround without unplugging:** In the OBDLink app's vehicle profile, change the protocol from *Automatic* to **ISO 9141-2** so it skips Pins 6 & 14 and communicates directly over K-Line Pin 7.
 
 ---
 
