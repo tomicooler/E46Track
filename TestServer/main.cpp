@@ -7,6 +7,7 @@
 #include <QTcpSocket>
 #include <QTimer>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -104,6 +105,33 @@ void attachStnCanHandler(QTcpSocket *socket) {
                        p[5] = static_cast<char>(raw);
                        p[6] = static_cast<char>(brakeOn ? 0x01 : 0x00);
                        batch += encodeStnFrame(0x329, p);
+                     }
+
+                     // 0x1F3 (MK60 ASC3, 50 Hz): 10-bit lateral G (B0..B1) and
+                     // yaw rate (B4..B5), matching E46 M3 PT-CAN frame layout
+                     if ((session->tick % 2) == 0 && wants(0x1F3)) {
+                       const double latg = 0.9 * std::sin(t * 1.1);
+                       const double yaw = 25.0 * std::sin(t * 1.1);
+                       const int latg10 = std::clamp(
+                           512 + static_cast<int>(std::lround(latg / 0.005)), 0,
+                           1023);
+                       const int yaw10 = std::clamp(
+                           512 + static_cast<int>(std::lround(yaw / 0.25)), 0,
+                           1023);
+                       const quint16 latgWord =
+                           static_cast<quint16>(latg10 << 6);
+                       const quint16 yawWord =
+                           static_cast<quint16>((yaw10 << 6) | 0x0001);
+                       QByteArray p(8, '\0');
+                       p[0] = static_cast<char>(latgWord & 0xFF);
+                       p[1] = static_cast<char>((latgWord >> 8) & 0xFF);
+                       p[2] = static_cast<char>(0x00);
+                       p[3] = static_cast<char>(0xFF);
+                       p[4] = static_cast<char>(yawWord & 0xFF);
+                       p[5] = static_cast<char>((yawWord >> 8) & 0xFF);
+                       p[6] = static_cast<char>(0x00);
+                       p[7] = static_cast<char>(0x08);
+                       batch += encodeStnFrame(0x1F3, p);
                      }
 
                      // 0x1F0 (MK60, 50 Hz): 4 wheel speeds (50..160 km/h)

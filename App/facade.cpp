@@ -121,15 +121,25 @@ bool Facade::hasBrake() const {
 }
 
 bool Facade::hasYaw() const {
-  return hasDscBrakeYawLatg() ||
-         (m_mode == PtCanStn && m_usePhoneImu && m_imu.available());
+  if (hasDscBrakeYawLatg()) {
+    return true;
+  }
+  if (m_mode != PtCanStn) {
+    return false;
+  }
+  if (m_ptCanInertialSource == InertialMk60Can) {
+    return true;
+  }
+  return m_ptCanInertialSource == InertialPhoneImu && m_imu.available();
 }
 
 bool Facade::hasLatg() const { return hasYaw(); }
 
 bool Facade::imuAvailable() const { return m_imu.available(); }
 
-bool Facade::usePhoneImu() const { return m_usePhoneImu; }
+int Facade::ptCanInertialSource() const {
+  return static_cast<int>(m_ptCanInertialSource);
+}
 
 int Facade::imuMountOrientation() const { return m_imu.mountOrientation(); }
 
@@ -276,17 +286,24 @@ void Facade::setMode(int mode) {
   emit telemetryAvailabilityChanged();
 }
 
-void Facade::setUsePhoneImu(bool enabled) {
-  if (m_usePhoneImu == enabled)
+void Facade::setPtCanInertialSource(int source) {
+  PtCanInertialSource next = InertialOff;
+  if (source == static_cast<int>(InertialPhoneImu)) {
+    next = InertialPhoneImu;
+  } else if (source == static_cast<int>(InertialMk60Can)) {
+    next = InertialMk60Can;
+  }
+  if (m_ptCanInertialSource == next)
     return;
 
-  m_usePhoneImu = enabled;
+  m_ptCanInertialSource = next;
+  m_stnCan.setIncludeMk60Inertial(m_ptCanInertialSource == InertialMk60Can);
   updateImuRunningState();
-  if (m_mode == PtCanStn && !m_usePhoneImu) {
+  if (m_mode == PtCanStn) {
     m_model->setYaw(0.0);
     m_model->setLatg(0.0);
   }
-  emit usePhoneImuChanged(m_usePhoneImu);
+  emit ptCanInertialSourceChanged(static_cast<int>(m_ptCanInertialSource));
   emit telemetryAvailabilityChanged();
 }
 
@@ -390,7 +407,8 @@ void Facade::handleCanFrame(const CanFrame &frame) {
   if (!m_connected || m_mode != PtCanStn)
     return;
 
-  if (E46CanDecoder::decode(frame, *m_model)) {
+  const bool useMk60Inertial = (m_ptCanInertialSource == InertialMk60Can);
+  if (E46CanDecoder::decode(frame, *m_model, useMk60Inertial)) {
     m_canDirty = true;
     if (frame.id == E46CanDecoder::kIdDme1Rpm) {
       const qint64 now = QDateTime::currentMSecsSinceEpoch();
@@ -452,9 +470,10 @@ void Facade::updateGpsSpeedSource() {
 }
 
 void Facade::updateImuRunningState() {
-  // Phone IMU is used exclusively in PT-CAN mode so it never conflicts with
-  // the MK60 Bosch yaw/lateral-G sensor in K-Line mode.
-  if (m_connected && m_mode == PtCanStn && m_usePhoneImu && m_imu.available()) {
+  // Phone IMU is used exclusively in PT-CAN mode when selected so it never
+  // conflicts with MK60 K-Line or MK60 CAN 0x1F3 inertial data.
+  if (m_connected && m_mode == PtCanStn &&
+      m_ptCanInertialSource == InertialPhoneImu && m_imu.available()) {
     m_imu.start();
   } else {
     m_imu.stop();

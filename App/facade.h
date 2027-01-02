@@ -28,8 +28,8 @@ class Facade : public QObject {
   Q_PROPERTY(bool hasYaw READ hasYaw NOTIFY telemetryAvailabilityChanged)
   Q_PROPERTY(bool hasLatg READ hasLatg NOTIFY telemetryAvailabilityChanged)
   Q_PROPERTY(bool imuAvailable READ imuAvailable CONSTANT)
-  Q_PROPERTY(bool usePhoneImu READ usePhoneImu WRITE setUsePhoneImu NOTIFY
-                 usePhoneImuChanged)
+  Q_PROPERTY(int ptCanInertialSource READ ptCanInertialSource WRITE
+                 setPtCanInertialSource NOTIFY ptCanInertialSourceChanged)
   Q_PROPERTY(int imuMountOrientation READ imuMountOrientation WRITE
                  setImuMountOrientation NOTIFY imuMountOrientationChanged)
   Q_PROPERTY(bool imuCalibrated READ imuCalibrated NOTIFY imuCalibratedChanged)
@@ -62,6 +62,13 @@ public:
   };
   Q_ENUM(Mode)
 
+  enum PtCanInertialSource {
+    InertialOff = 0,
+    InertialPhoneImu = 1,
+    InertialMk60Can = 2,
+  };
+  Q_ENUM(PtCanInertialSource)
+
   explicit Facade(QObject *parent = nullptr);
 
   Model *model();
@@ -75,7 +82,7 @@ public:
   bool hasYaw() const;
   bool hasLatg() const;
   bool imuAvailable() const;
-  bool usePhoneImu() const;
+  int ptCanInertialSource() const;
   int imuMountOrientation() const;
   bool imuCalibrated() const;
   bool imuCalibrating() const;
@@ -99,7 +106,7 @@ signals:
   void modeChanged(int mode);
   void hasDscBrakeYawLatgChanged(bool available);
   void telemetryAvailabilityChanged();
-  void usePhoneImuChanged(bool enabled);
+  void ptCanInertialSourceChanged(int source);
   void imuMountOrientationChanged(int orientation);
   void imuCalibratedChanged(bool calibrated);
   void imuCalibratingChanged(bool calibrating);
@@ -121,7 +128,7 @@ public slots:
   void disconnected();
   void setChartWindowSeconds(int seconds);
   void setMode(int mode);
-  void setUsePhoneImu(bool enabled);
+  void setPtCanInertialSource(int source);
   void setImuMountOrientation(int orientation);
   void setDelay(int delay);
   void setResponseTimeoutMs(int responseTimeoutMs);
@@ -149,7 +156,7 @@ private:
 private:
   std::shared_ptr<Model> m_model;
   Mode m_mode{KlineDs2};
-  bool m_usePhoneImu{true};
+  PtCanInertialSource m_ptCanInertialSource{InertialPhoneImu};
   size_t index{};
   QByteArray buffer;
   DS2Parser parser;

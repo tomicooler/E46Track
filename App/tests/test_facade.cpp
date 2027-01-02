@@ -289,17 +289,30 @@ private slots:
     QVERIFY(facade.canMode());
     QVERIFY(!facade.hasDscBrakeYawLatg());
     QVERIFY(facade.hasBrake());
-    QCOMPARE(facade.hasYaw(), facade.usePhoneImu() && facade.imuAvailable());
+    QCOMPARE(facade.ptCanInertialSource(),
+             static_cast<int>(Facade::InertialPhoneImu));
+    QCOMPARE(facade.hasYaw(), facade.imuAvailable());
     QCOMPARE(facade.hasLatg(), facade.hasYaw());
     QCOMPARE(modeSpy.count(), 1);
     QCOMPARE(dscAvailSpy.count(), 1);
     QCOMPARE(telemSpy.count(), 1);
 
-    QSignalSpy imuToggleSpy(&facade, &Facade::usePhoneImuChanged);
+    QSignalSpy inertialSourceSpy(&facade, &Facade::ptCanInertialSourceChanged);
     QSignalSpy imuMountSpy(&facade, &Facade::imuMountOrientationChanged);
-    facade.setUsePhoneImu(false);
-    QVERIFY(!facade.usePhoneImu());
-    QCOMPARE(imuToggleSpy.count(), 1);
+    facade.setPtCanInertialSource(Facade::InertialOff);
+    QCOMPARE(facade.ptCanInertialSource(),
+             static_cast<int>(Facade::InertialOff));
+    QVERIFY(!facade.hasYaw());
+    QVERIFY(!facade.hasLatg());
+    QCOMPARE(inertialSourceSpy.count(), 1);
+
+    facade.setPtCanInertialSource(Facade::InertialMk60Can);
+    QCOMPARE(facade.ptCanInertialSource(),
+             static_cast<int>(Facade::InertialMk60Can));
+    QVERIFY(facade.hasYaw());
+    QVERIFY(facade.hasLatg());
+    QCOMPARE(inertialSourceSpy.count(), 2);
+
     facade.setImuMountOrientation(ImuProcessor::FlatScreenUp);
     QCOMPARE(facade.imuMountOrientation(),
              static_cast<int>(ImuProcessor::FlatScreenUp));
@@ -309,8 +322,8 @@ private slots:
     QCOMPARE(sendSpy.count(), 1);
     QCOMPARE(sendSpy.last().at(0).toByteArray(), QByteArrayLiteral("ATWS\r"));
 
-    // Walk through all 12 AT/ST init commands until STM is sent
-    for (int i = 0; i < 12; ++i) {
+    // Walk through all 13 AT/ST init commands (including STFAP 1F3,7FF)
+    for (int i = 0; i < 13; ++i) {
       facade.dataReceived(QByteArrayLiteral("OK\r>"));
     }
     QCOMPARE(sendSpy.last().at(0).toByteArray(), QByteArrayLiteral("STM\r"));
@@ -319,24 +332,28 @@ private slots:
     QTest::qWait(40);
     QCOMPARE(updatedSpy.count(), 0);
 
-    // Feed all 4 E46 PT-CAN IDs:
+    // Feed all 5 E46 PT-CAN IDs:
     //  0x316: RPM 3200 (LE 00 50)
     //  0x329: Throttle 100% (0xFE -> 3.94 V) + Brake switch pressed (B6 = 0x01)
     //  0x1F0: FL 100 km/h (40 06) + FR 104 km/h (80 06) -> avg 102 km/h
+    //  0x1F3: MK60 ASC3 real frame C0 82 00 FF 01 7F 00 08 (+0.055 g, -1.0 deg/s)
     //  0x1F5: Steering +90 deg (d0 07)
     facade.dataReceived(
         QByteArrayLiteral("3160516005000000000\r"
                           "3290078000000FE0100\r"
                           "1F040068006800C800C\r"
+                          "1F3C08200FF017F0008\r"
                           "1F5D007000000000000\r"));
 
     QVERIFY(qAbs(facade.model()->rpm() - 3200.0) < 1e-6);
     QVERIFY(qAbs(facade.model()->throttle() - 3.94) < 1e-6);
     QVERIFY(qAbs(facade.model()->brake() - 100.0) < 1e-6);
     QVERIFY(qAbs(facade.model()->speed() - 102.0) < 1e-6);
+    QVERIFY(qAbs(facade.model()->latg() - 0.055) < 1e-6);
+    QVERIFY(qAbs(facade.model()->yaw() - (-1.0)) < 1e-6);
     QVERIFY(qAbs(facade.model()->steeringAngle() - 90.0) < 1e-6);
 
-    // 50 Hz timer (20 ms) emits exactly one updated() for the batch of 4 frames
+    // 50 Hz timer (20 ms) emits exactly one updated() for the batch of frames
     QTRY_COMPARE_WITH_TIMEOUT(updatedSpy.count(), 1, 200);
     QTest::qWait(50);
     QCOMPARE(updatedSpy.count(), 1);
@@ -344,6 +361,13 @@ private slots:
     QVERIFY(qAbs(facade.history()->samples().last().speedKmh - 102.0) < 1e-6);
     QVERIFY(qAbs(facade.history()->samples().last().throttlePct - 100.0) < 1e-6);
     QVERIFY(qAbs(facade.history()->samples().last().brakeBar - 100.0) < 1e-6);
+
+    // Switching inertial source to Off zeroes yaw/latg and triggers filter
+    // restart without 1F3
+    facade.setPtCanInertialSource(Facade::InertialOff);
+    QVERIFY(qAbs(facade.model()->yaw()) < 1e-6);
+    QVERIFY(qAbs(facade.model()->latg()) < 1e-6);
+    QCOMPARE(sendSpy.last().at(0).toByteArray(), QByteArrayLiteral("\r"));
 
     facade.disconnected();
     QCOMPARE(sendSpy.last().at(0).toByteArray(), QByteArrayLiteral("\r"));

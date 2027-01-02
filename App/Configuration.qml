@@ -118,28 +118,35 @@ ConfigurationForm {
     presetAllButton.onClicked: applyValues(1, 0, 1, 1, 20)
     presetDmeOnlyButton.onClicked: applyValues(1, 0, 0, 0, 0)
 
-    usePhoneImu.enabled: facade ? facade.imuAvailable : false
-    usePhoneImu.onToggled: {
+    ptCanInertialSource.onActivated: function(idx) {
         if (!initializing && facade) {
-            facade.setUsePhoneImu(usePhoneImu.checked);
+            facade.setPtCanInertialSource(idx);
         }
     }
 
-    imuMountOrientation.enabled: facade ? (facade.imuAvailable && usePhoneImu.checked) : false
+    imuMountOrientation.enabled: facade
+        ? (facade.imuAvailable && ptCanInertialSource.currentIndex === Facade.InertialPhoneImu)
+        : false
     imuMountOrientation.onActivated: function(idx) {
         if (!initializing && facade) {
             facade.setImuMountOrientation(idx);
         }
     }
 
-    calibrateImuButton.enabled: facade ? (facade.imuAvailable && usePhoneImu.checked && !facade.imuCalibrating) : false
+    calibrateImuButton.enabled: facade
+        ? (facade.imuAvailable && ptCanInertialSource.currentIndex === Facade.InertialPhoneImu && !facade.imuCalibrating)
+        : false
     calibrateImuButton.onClicked: {
         if (facade) {
             facade.calibrateImu();
         }
     }
 
-    imuStatusLabel.text: !facade || !facade.imuAvailable
+    imuStatusLabel.text: ptCanInertialSource.currentIndex === Facade.InertialOff
+        ? qsTr("Yaw rate, lateral G, and slip angle are disabled in PT-CAN mode.")
+        : ptCanInertialSource.currentIndex === Facade.InertialMk60Can
+        ? qsTr("Reads 10-bit lateral G (B0..B1) and yaw rate (B4..B5) from MK60 PT-CAN frame 0x1F3 (no phone calibration needed).")
+        : !facade || !facade.imuAvailable
         ? qsTr("No gyroscope / accelerometer detected on this device.")
         : facade.imuCalibrating
         ? qsTr("Calibrating — keep car stationary (~0.5 s)...")
@@ -156,7 +163,7 @@ ConfigurationForm {
             dscBrakeYawLatgFrequency.value = facade.dscBrakeYawLatgFrequency;
             requestDelay.value = facade.delay;
             responseTimeout.value = facade.responseTimeoutMs;
-            usePhoneImu.checked = facade.usePhoneImu;
+            ptCanInertialSource.currentIndex = facade.ptCanInertialSource;
             imuMountOrientation.currentIndex = facade.imuMountOrientation;
             if (facade.model) {
                 steeringRatio.value = Math.round(facade.model.steeringRatio * 10.0);

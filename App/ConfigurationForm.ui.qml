@@ -19,7 +19,7 @@ Page {
     property alias responseTimeout: responseTimeout
     property alias steeringRackPreset: steeringRackPreset
     property alias steeringRatio: steeringRatio
-    property alias usePhoneImu: usePhoneImu
+    property alias ptCanInertialSource: ptCanInertialSource
     property alias imuMountOrientation: imuMountOrientation
     property alias calibrateImuButton: calibrateImuButton
     property alias imuStatusLabel: imuStatusLabel
@@ -378,7 +378,7 @@ Page {
             }
 
             Label {
-                text: qsTr("Phone IMU (PT-CAN Yaw & Lateral G)")
+                text: qsTr("PT-CAN Yaw & Lateral G")
                 font.bold: true
                 font.pointSize: 12
             }
@@ -388,7 +388,7 @@ Page {
                 wrapMode: Text.Wrap
                 opacity: 0.7
                 font.pointSize: 9
-                text: qsTr("Street E46 MK60 units do not broadcast yaw rate or lateral G on PT-CAN. Enable Phone IMU to supply 50 Hz yaw rate, lateral G, and slip angle from your phone's gyroscope and accelerometer (requires a rigid mount; ignored in K-Line mode).")
+                text: qsTr("Choose the yaw rate, lateral G, and slip-angle source in PT-CAN mode (ignored in K-Line mode). Use Phone IMU for a rigid phone mount or MK60 CAN (0x1F3) to read the car's Bosch DSC sensor directly.")
             }
 
             RowLayout {
@@ -396,13 +396,18 @@ Page {
                 spacing: 8
 
                 Label {
-                    Layout.fillWidth: true
-                    text: qsTr("Use Phone IMU in PT-CAN mode")
+                    text: qsTr("Source")
                     font.bold: true
                 }
 
-                Switch {
-                    id: usePhoneImu
+                ComboBox {
+                    id: ptCanInertialSource
+                    Layout.fillWidth: true
+                    model: [
+                        qsTr("Off"),
+                        qsTr("Phone IMU"),
+                        qsTr("MK60 CAN (0x1F3)")
+                    ]
                 }
             }
 
