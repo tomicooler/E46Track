@@ -259,7 +259,7 @@ Page {
                         wrapMode: Text.Wrap
                         opacity: 0.7
                         font.pointSize: 9
-                        text: qsTr("Pause after each response. 0 ms for Deep OBD/WiFi; 5–15 ms for USB cable.")
+                        text: qsTr("Pause after each response. 15–20 ms for Deep OBD Bluetooth; 0–15 ms for WiFi; 10–15 ms for USB cable.")
                     }
                 }
 

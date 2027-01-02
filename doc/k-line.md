@@ -75,7 +75,7 @@ Requests are **grouped by ECU** (`DME 0x12` then `DSC 0x29`, with `DSC 21 02` of
 
 - **Deep OBD / WiFi K+DCAN (`AdapterFramer::DeepObdKline`)**: Wraps each DS2 request in Ulrich Holeschak's `CanAdapterElm` 10-byte K-Line binary telegram (`00 02 12 C0 21 00 00 3C [len_hi] [len_lo] [payload] [sum8]`). See [doc/adapters.md](adapters.md).
 - **Raw K-Line (`AdapterFramer::RawKline`)**: Pass-through bytes for USB K+DCAN cables (`SerialInterface`) or transparent UART bridges (`ser2net` / `socat` / ESP32; see [doc/raw-kline-bridge.md](raw-kline-bridge.md)).
-- **Configurable inter-request delay**: Defaults to `10 ms` across USB serial, Bluetooth, and WiFi (giving bridged Pin 7+8 ECUs bus-idle turnaround headroom); persisted separately per transport and tunable in **Settings → Configuration** (`0–100 ms`).
+- **Configurable inter-request delay**: Defaults to `20 ms` on Bluetooth (Deep OBD Bluetooth requires `>= 15 ms` for K-Line ECU/adapter bus-idle turnaround; `<= 10 ms` triggers timeouts), `15 ms` on USB serial, and `0 ms` on WiFi; persisted separately per transport and tunable in **Settings → Configuration** (`0–100 ms`).
 - **Configurable response timeout**: Defaults to `500 ms` (`100–5000 ms`) with automatic buffer flush and retry.
 - **Transport tweaks**:
   - WiFi (`TCPInterface`) enables `TCP_NODELAY` (`QAbstractSocket::LowDelayOption`) to prevent Nagle + Delayed ACK stalls.

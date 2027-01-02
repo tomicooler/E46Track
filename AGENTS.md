@@ -78,7 +78,7 @@ go run main.go
     - `b8 29 f1 02 21 02 41` -> 17-byte response (DSC offsets / keep-alive, default freq `20`)
     - `b8 29 f1 03 22 01 f5 b5` -> 17-byte response (Steering angle, default freq `1`)
     - `b8 29 f1 02 21 06 45` -> 20-byte response (Brake pressure, Yaw rate, Lat G, default freq `1`)
-- **Inter-request delay**: Configured in `App/Store.qml` / `App/Configuration.qml` and persisted via `Settings` (default `10` ms across `SerialInterface`, `TCPInterface`, and `BluetoothInterface`).
+- **Inter-request delay**: Configured in `App/Store.qml` / `App/Configuration.qml` and persisted via `Settings` (defaults: `20` ms Bluetooth for Deep OBD K-Line turnaround headroom, `15` ms USB serial, `0` ms WiFi).
 - **E46 OBD2 Pinout**: DME (`0x12`) is on OBD2 **Pin 7** and DSC MK60 (`0x29`) is on **Pin 8**; standard single K+DCAN cables bridge Pins 7 and 8 together. Optional PT-CAN mod routes 500 kbps PT-CAN High/Low to **Pins 6 & 14** (see `doc/pt-can.md`).
 - See `doc/k-line.md` and `doc/pt-can.md` for detailed protocol specs and architecture.
 

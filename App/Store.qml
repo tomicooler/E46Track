@@ -16,9 +16,9 @@ Item {
     property alias logger: facadeObject.logger
     property alias latencyMs: facadeObject.latency
     property alias facade: facadeObject
-    property int serialDelay: 10
+    property int serialDelay: 15
     property int wifiDelay: 0
-    property int bluetoothDelay: 10
+    property int bluetoothDelay: 20
     property double steeringRatio: 15.4
     property bool showTelemetryChart: true
     property bool horizontalChartLayout: false
