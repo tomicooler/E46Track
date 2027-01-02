@@ -46,9 +46,9 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
 
 ## Screenshots
 
-**Video frame**
+**Video**
 
-![Video frame overlay](doc/v1x/video_frame.jpg)
+[![Watch the E46Track demo video on YouTube](doc/v2x/adapters.jpg)](https://youtu.be/lEv47FpWFC0)
 
 **Android App**
 
@@ -72,6 +72,10 @@ E46Track is a "not so serious" Real-Time Telemetry application for BMW E46 M3 ow
 ![Raspberry Pi E46Track SerialPort settings](doc/v1x/Screenshot_20200404-175038.png)
 ![Raspberry Pi E46Track WiFi settings](doc/v1x/Screenshot_20200404-175044.png)
 ![Raspberry Pi E46Track Replay view](doc/v1x/Screenshot_20200404-175058.png)
+
+**Sample Telemetry CSV**
+
+Try the Replay and video export view without connecting to a car using [doc/e46track_understeer_oversteer_demo.csv](doc/e46track_understeer_oversteer_demo.csv) — a 14-second sample demonstrating both understeer and oversteer (68–75 km/h, 7050–7950 RPM).
 
 ## Requirements
 
