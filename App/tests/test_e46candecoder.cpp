@@ -84,6 +84,38 @@ private slots:
     QVERIFY(qAbs(model.brake() - E46CanDecoder::kBrakeSwitchPressedBar) < 1e-6);
   }
 
+  void decodesMk60Asc3Inertial() {
+    Model model;
+
+    // Exact neutral mid-scale (512 << 6 = 0x8000, LE: 00 80; B4 status bit 0)
+    QVERIFY(E46CanDecoder::decode(
+        CanFrame{E46CanDecoder::kIdAsc3Inertial,
+                 QByteArray::fromHex("008000ff01800008")},
+        model));
+    QVERIFY(qAbs(model.latg()) < 1e-6);
+    QVERIFY(qAbs(model.yaw()) < 1e-6);
+
+    // Real stationary E46 M3 frame: C0 82 00 FF 01 7F 00 08
+    // B0..B1 = 0x82C0 -> (0x82C0 >> 6) - 512 = +11 -> +0.055 g
+    // B4..B5 = 0x7F01 -> (0x7F01 >> 6) - 512 =  -4 -> -1.0 deg/s
+    QVERIFY(E46CanDecoder::decode(
+        CanFrame{E46CanDecoder::kIdAsc3Inertial,
+                 QByteArray::fromHex("c08200ff017f0008")},
+        model));
+    QVERIFY(qAbs(model.latg() - 0.055) < 1e-6);
+    QVERIFY(qAbs(model.yaw() - (-1.0)) < 1e-6);
+
+    // When MK60 inertial decoding is disabled, 0x1F3 must be ignored
+    model.setLatg(0.5);
+    model.setYaw(12.0);
+    QVERIFY(!E46CanDecoder::decode(
+        CanFrame{E46CanDecoder::kIdAsc3Inertial,
+                 QByteArray::fromHex("008000ff01800008")},
+        model, false));
+    QVERIFY(qAbs(model.latg() - 0.5) < 1e-6);
+    QVERIFY(qAbs(model.yaw() - 12.0) < 1e-6);
+  }
+
   void decodesFrontWheelSpeedAverageIgnoringRearWheelspin() {
     // FL = 100.0 km/h -> raw = 1600 = 0x0640 (with upper nibble flag 0xF0 -> 0xF6)
     // FR = 104.0 km/h -> raw = 1664 = 0x0680 (with upper nibble flag 0xA0 -> 0xA6)
@@ -134,6 +166,9 @@ private slots:
         model));
     QVERIFY(!E46CanDecoder::decode(
         CanFrame{E46CanDecoder::kIdLwsSteeringAngle, QByteArray::fromHex("d0")},
+        model));
+    QVERIFY(!E46CanDecoder::decode(
+        CanFrame{E46CanDecoder::kIdAsc3Inertial, QByteArray::fromHex("c0")},
         model));
   }
 };

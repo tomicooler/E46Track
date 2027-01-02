@@ -19,6 +19,12 @@
 //   - 0x1F0 (MK60, 50-100 Hz): 4 x 12-bit LE wheel speeds (/ 16.0 km/h);
 //                              averages front-left & front-right so RWD rear
 //                              wheelspin does not skew vehicle speed
+//   - 0x1F3 (MK60 ASC3, ~100-145 Hz, optional):
+//                              Two 10-bit unsigned offset-binary (zero = 512)
+//                              inertial channels packed in the upper 10 bits
+//                              (>> 6) of LE words B0..B1 (lateral G) and B4..B5
+//                              (yaw rate). B2..B3 = 00 FF (unused AX on RWD
+//                              E46 M3), B4 bit 0 = status flag.
 //   - 0x1F5 (LWS, 50-100 Hz): Steering angle in bytes 0..1 (15-bit magnitude +
 //                             bit 15 sign, 0.045 deg/LSB; left +, right -)
 class E46CanDecoder {
@@ -26,6 +32,7 @@ public:
   static constexpr quint32 kIdDme1Rpm = 0x316;
   static constexpr quint32 kIdDme2Throttle = 0x329;
   static constexpr quint32 kIdAscWheelSpeeds = 0x1F0;
+  static constexpr quint32 kIdAsc3Inertial = 0x1F3;
   static constexpr quint32 kIdLwsSteeringAngle = 0x1F5;
 
   // Match Dashboard.qml's throttleConverter (0.75 V = 0%, 3.94 V = 100%)
@@ -35,6 +42,11 @@ public:
   // Binary brake switch mapped onto E46Track's 0..100 bar brake scale so the
   // Dashboard brake arc, TelemetryChart lane, and Replay work seamlessly.
   static constexpr double kBrakeSwitchPressedBar = 100.0;
+  // MK60 0x1F3 10-bit zero-centered inertial scaling (provisional until
+  // verified against driving test with 0x1F0 + 0x1F5 via a_y = v * omega).
+  static constexpr int kMk60InertialZeroOffset = 512;
+  static constexpr double kMk60LatgScaleGPerLsb = 0.005;
+  static constexpr double kMk60YawScaleDegPerSecPerLsb = 0.25;
 
   static std::optional<double> decodeRpm(const QByteArray &data) {
     if (data.size() < 4) {
@@ -96,7 +108,30 @@ public:
     return static_cast<double>(magnitude * sign) * kSteeringAngleScale;
   }
 
-  static bool decode(const CanFrame &frame, Model &model) {
+  static std::optional<double> decodeMk60Latg(const QByteArray &data) {
+    if (data.size() < 2) {
+      return std::nullopt;
+    }
+    const quint16 raw16 =
+        static_cast<quint16>(static_cast<quint8>(data.at(0))) |
+        (static_cast<quint16>(static_cast<quint8>(data.at(1))) << 8);
+    const int centered = static_cast<int>(raw16 >> 6) - kMk60InertialZeroOffset;
+    return static_cast<double>(centered) * kMk60LatgScaleGPerLsb;
+  }
+
+  static std::optional<double> decodeMk60YawDegPerSec(const QByteArray &data) {
+    if (data.size() < 6) {
+      return std::nullopt;
+    }
+    const quint16 raw16 =
+        static_cast<quint16>(static_cast<quint8>(data.at(4))) |
+        (static_cast<quint16>(static_cast<quint8>(data.at(5))) << 8);
+    const int centered = static_cast<int>(raw16 >> 6) - kMk60InertialZeroOffset;
+    return static_cast<double>(centered) * kMk60YawScaleDegPerSecPerLsb;
+  }
+
+  static bool decode(const CanFrame &frame, Model &model,
+                     bool decodeMk60Inertial = true) {
     switch (frame.id) {
     case kIdDme1Rpm:
       if (const auto rpm = decodeRpm(frame.data)) {
@@ -124,6 +159,22 @@ public:
         return true;
       }
       return false;
+
+    case kIdAsc3Inertial: {
+      if (!decodeMk60Inertial) {
+        return false;
+      }
+      bool decoded = false;
+      if (const auto latg = decodeMk60Latg(frame.data)) {
+        model.setLatg(*latg);
+        decoded = true;
+      }
+      if (const auto yaw = decodeMk60YawDegPerSec(frame.data)) {
+        model.setYaw(*yaw);
+        decoded = true;
+      }
+      return decoded;
+    }
 
     case kIdLwsSteeringAngle:
       if (const auto angle = decodeSteeringAngleDeg(frame.data)) {

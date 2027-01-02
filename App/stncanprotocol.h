@@ -32,6 +32,8 @@ public:
   State state() const;
   int initTimeoutMs() const;
   void setInitTimeoutMs(int timeoutMs);
+  bool includeMk60Inertial() const;
+  void setIncludeMk60Inertial(bool include);
 
   // Starts the AT/ST initialization handshake and enters STM monitoring.
   void start();
@@ -56,11 +58,14 @@ private slots:
   void handleInitTimeout();
 
 private:
+  void rebuildInitCommands();
   void sendCurrentInitCommand();
   void processInitBuffer();
   void processMonitorBuffer();
 
   QList<QByteArray> m_initCommands;
+  bool m_includeMk60Inertial{false};
+  bool m_pendingRestart{false};
   int m_initIndex{0};
   State m_state{State::Idle};
   QByteArray m_buffer;

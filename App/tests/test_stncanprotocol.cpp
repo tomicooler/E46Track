@@ -60,6 +60,49 @@ private slots:
     QCOMPARE(sent.last(), QByteArrayLiteral("\r"));
   }
 
+  void includesMk60InertialFilterWhenEnabledAndRestartsCleanly() {
+    StnCanProtocol proto;
+    QList<QByteArray> sent;
+    connect(&proto, &StnCanProtocol::sendRaw, this,
+            [&sent](const QByteArray &raw) { sent.append(raw); });
+
+    QVERIFY(!proto.includeMk60Inertial());
+    proto.setIncludeMk60Inertial(true);
+    QVERIFY(proto.includeMk60Inertial());
+
+    proto.start();
+    const QList<QByteArray> expectedWithMk60 = {
+        "ATWS\r",         "ATE0\r",          "ATL0\r",
+        "ATS0\r",         "ATH1\r",          "ATCAF0\r",
+        "ATSP6\r",        "STFCP\r",         "STFAP 316,7FF\r",
+        "STFAP 329,7FF\r", "STFAP 1F0,7FF\r", "STFAP 1F5,7FF\r",
+        "STFAP 1F3,7FF\r", "STM\r",
+    };
+    for (int i = 0; i < expectedWithMk60.size() - 1; ++i) {
+      QCOMPARE(sent.last(), expectedWithMk60.at(i));
+      proto.processData(QByteArrayLiteral("OK\r>"));
+    }
+    QCOMPARE(sent, expectedWithMk60);
+    QCOMPARE(proto.state(), StnCanProtocol::State::Monitoring);
+
+    // Toggling 0x1F3 off while Monitoring exits STM, waits for '>', then
+    // re-runs the shorter filter handshake without 1F3.
+    sent.clear();
+    proto.setIncludeMk60Inertial(false);
+    QCOMPARE(sent, QList<QByteArray>{"\r"});
+
+    proto.processData(QByteArrayLiteral("STOPPED\r\r>"));
+    QCOMPARE(proto.state(), StnCanProtocol::State::Initializing);
+    QCOMPARE(sent.last(), QByteArrayLiteral("ATWS\r"));
+
+    for (int i = 0; i < 12; ++i) {
+      proto.processData(QByteArrayLiteral("OK\r>"));
+    }
+    QCOMPARE(proto.state(), StnCanProtocol::State::Monitoring);
+    QVERIFY(!sent.contains(QByteArrayLiteral("STFAP 1F3,7FF\r")));
+    QCOMPARE(sent.last(), QByteArrayLiteral("STM\r"));
+  }
+
   void detectsNonStnAdapterRejectingStfcp() {
     StnCanProtocol proto;
     QSignalSpy errorSpy(&proto, &StnCanProtocol::errorOccurred);

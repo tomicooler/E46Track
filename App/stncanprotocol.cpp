@@ -13,27 +13,33 @@ bool isHexDigit(char c) {
 
 } // namespace
 
-StnCanProtocol::StnCanProtocol(QObject *parent)
-    : QObject(parent),
-      m_initCommands{
-          QByteArrayLiteral("ATWS"),
-          QByteArrayLiteral("ATE0"),
-          QByteArrayLiteral("ATL0"),
-          QByteArrayLiteral("ATS0"),
-          QByteArrayLiteral("ATH1"),
-          QByteArrayLiteral("ATCAF0"),
-          QByteArrayLiteral("ATSP6"),
-          QByteArrayLiteral("STFCP"),
-          QByteArrayLiteral("STFAP 316,7FF"),
-          QByteArrayLiteral("STFAP 329,7FF"),
-          QByteArrayLiteral("STFAP 1F0,7FF"),
-          QByteArrayLiteral("STFAP 1F5,7FF"),
-          QByteArrayLiteral("STM"),
-      } {
+StnCanProtocol::StnCanProtocol(QObject *parent) : QObject(parent) {
+  rebuildInitCommands();
   m_initTimer.setSingleShot(true);
   m_initTimer.setInterval(m_initTimeoutMs);
   connect(&m_initTimer, &QTimer::timeout, this,
           &StnCanProtocol::handleInitTimeout);
+}
+
+void StnCanProtocol::rebuildInitCommands() {
+  m_initCommands = {
+      QByteArrayLiteral("ATWS"),
+      QByteArrayLiteral("ATE0"),
+      QByteArrayLiteral("ATL0"),
+      QByteArrayLiteral("ATS0"),
+      QByteArrayLiteral("ATH1"),
+      QByteArrayLiteral("ATCAF0"),
+      QByteArrayLiteral("ATSP6"),
+      QByteArrayLiteral("STFCP"),
+      QByteArrayLiteral("STFAP 316,7FF"),
+      QByteArrayLiteral("STFAP 329,7FF"),
+      QByteArrayLiteral("STFAP 1F0,7FF"),
+      QByteArrayLiteral("STFAP 1F5,7FF"),
+  };
+  if (m_includeMk60Inertial) {
+    m_initCommands.append(QByteArrayLiteral("STFAP 1F3,7FF"));
+  }
+  m_initCommands.append(QByteArrayLiteral("STM"));
 }
 
 StnCanProtocol::State StnCanProtocol::state() const { return m_state; }
@@ -45,7 +51,31 @@ void StnCanProtocol::setInitTimeoutMs(int timeoutMs) {
   m_initTimer.setInterval(m_initTimeoutMs);
 }
 
+bool StnCanProtocol::includeMk60Inertial() const {
+  return m_includeMk60Inertial;
+}
+
+void StnCanProtocol::setIncludeMk60Inertial(bool include) {
+  if (m_includeMk60Inertial == include) {
+    return;
+  }
+  m_includeMk60Inertial = include;
+  rebuildInitCommands();
+
+  if (m_state == State::Monitoring) {
+    // Exit active STM first and wait for '>' before re-running the updated
+    // STFAP filter list so STOPPED/> isn't consumed as ATWS's prompt.
+    m_pendingRestart = true;
+    m_buffer.clear();
+    m_initTimer.start(m_initTimeoutMs);
+    emit sendRaw(QByteArrayLiteral("\r"));
+  } else if (m_state == State::Initializing) {
+    m_pendingRestart = true;
+  }
+}
+
 void StnCanProtocol::start() {
+  m_pendingRestart = false;
   m_buffer.clear();
   m_initIndex = 0;
   m_state = State::Initializing;
@@ -55,6 +85,7 @@ void StnCanProtocol::start() {
 void StnCanProtocol::stop() {
   const bool wasActive =
       m_state == State::Monitoring || m_state == State::Initializing;
+  m_pendingRestart = false;
   m_initTimer.stop();
   m_buffer.clear();
   m_initIndex = 0;
@@ -72,6 +103,17 @@ void StnCanProtocol::processData(const QByteArray &data) {
   m_buffer.append(data);
   if (m_buffer.size() > 4096) {
     m_buffer.clear();
+  }
+
+  if (m_pendingRestart) {
+    const int promptPos = m_buffer.indexOf('>');
+    if (promptPos < 0) {
+      return;
+    }
+    m_buffer.remove(0, promptPos + 1);
+    m_initTimer.stop();
+    start();
+    return;
   }
 
   if (m_state == State::Initializing) {
@@ -214,6 +256,10 @@ void StnCanProtocol::processMonitorBuffer() {
 }
 
 void StnCanProtocol::handleInitTimeout() {
+  if (m_pendingRestart) {
+    start();
+    return;
+  }
   if (m_state != State::Initializing) {
     return;
   }
